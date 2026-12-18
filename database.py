@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS sympathy (
     score INTEGER DEFAULT 15,
     last_interaction INTEGER DEFAULT 0,
     last_flirt_ts INTEGER DEFAULT 0,
+    last_date_ts INTEGER DEFAULT 0,
+    reject_cooldown_until INTEGER DEFAULT 0,
     UNIQUE(chat_id, user_a, user_b)
 );
 
@@ -53,6 +55,17 @@ CREATE TABLE IF NOT EXISTS children (
     taken_by_service INTEGER DEFAULT 0,
     born_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS dates_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id INTEGER NOT NULL,
+    user_a INTEGER NOT NULL,
+    user_b INTEGER NOT NULL,
+    place TEXT NOT NULL,
+    event_text TEXT,
+    delta INTEGER DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
 """
 
 async def init_db():
@@ -61,13 +74,26 @@ async def init_db():
         await db.commit()
 
 async def get_or_create_user(user_id: int, username: str):
+    uname = username or "unknown"
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "INSERT OR IGNORE INTO users (user_id, username) VALUES (?, ?)",
-            (user_id, username or "unknown")
+            """INSERT INTO users (user_id, username) VALUES (?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET username=excluded.username""",
+            (user_id, uname)
         )
         await db.commit()
-        cur = await db.execute("SELECT coins, last_bonus_ts, last_event_ts, work_blocked_date FROM users WHERE user_id=?", (user_id,))
+        cur = await db.execute(
+            "SELECT coins, last_bonus_ts, last_event_ts, work_blocked_date FROM users WHERE user_id=?",
+            (user_id,)
+        )
+        return await cur.fetchone()
+
+async def get_user_by_username(username: str):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT user_id, username FROM users WHERE LOWER(username)=LOWER(?)",
+            (username,)
+        )
         return await cur.fetchone()
 
 async def add_coins(user_id: int, delta: int):
@@ -80,3 +106,80 @@ async def add_coins(user_id: int, delta: int):
         await db.execute("UPDATE users SET coins=? WHERE user_id=?", (new_val, user_id))
         await db.commit()
         return new_val
+
+async def spend_coins(user_id: int, amount: int) -> bool:
+    if amount <= 0:
+        return True
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (user_id,))
+        row = await cur.fetchone()
+        if not row or row[0] < amount:
+            return False
+        await db.execute("UPDATE users SET coins=coins-? WHERE user_id=?", (amount, user_id))
+        await db.commit()
+        return True
+
+async def get_sympathy(chat_id: int, u1: int, u2: int):
+    a, b = sorted((u1, u2))
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT score, last_flirt_ts, last_date_ts, reject_cooldown_until FROM sympathy WHERE chat_id=? AND user_a=? AND user_b=?",
+            (chat_id, a, b)
+        )
+        return await cur.fetchone()
+
+async def set_sympathy(chat_id: int, u1: int, u2: int, score: int, last_date_ts: int = None, reject_until: int = None):
+    a, b = sorted((u1, u2))
+    now = int(time.time())
+    score = min(300, max(0, score))
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT id FROM sympathy WHERE chat_id=? AND user_a=? AND user_b=?",
+            (chat_id, a, b)
+        )
+        row = await cur.fetchone()
+        if row:
+            if last_date_ts is not None and reject_until is not None:
+                await db.execute(
+                    "UPDATE sympathy SET score=?, last_interaction=?, last_date_ts=?, reject_cooldown_until=? WHERE id=?",
+                    (score, now, last_date_ts, reject_until, row[0])
+                )
+            elif last_date_ts is not None:
+                await db.execute(
+                    "UPDATE sympathy SET score=?, last_interaction=?, last_date_ts=? WHERE id=?",
+                    (score, now, last_date_ts, row[0])
+                )
+            elif reject_until is not None:
+                await db.execute(
+                    "UPDATE sympathy SET score=?, last_interaction=?, reject_cooldown_until=? WHERE id=?",
+                    (score, now, reject_until, row[0])
+                )
+            else:
+                await db.execute(
+                    "UPDATE sympathy SET score=?, last_interaction=? WHERE id=?",
+                    (score, now, row[0])
+                )
+        else:
+            await db.execute(
+                "INSERT INTO sympathy (chat_id, user_a, user_b, score, last_interaction, last_date_ts, reject_cooldown_until) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (chat_id, a, b, score, now, last_date_ts or 0, reject_until or 0)
+            )
+        await db.commit()
+
+async def log_date(chat_id: int, u1: int, u2: int, place: str, event_text: str, delta: int):
+    a, b = sorted((u1, u2))
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO dates_log (chat_id, user_a, user_b, place, event_text, delta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (chat_id, a, b, place, event_text, delta, int(time.time()))
+        )
+        await db.commit()
+        return cur.lastrowid
+
+async def get_active_marriage(chat_id: int, user_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT user_a, user_b FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
+            (chat_id, user_id, user_id)
+        )
+        return await cur.fetchone()
