@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ребёнок — Семейные интриги</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --eye-y: 29%; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #161b24; color: #f2f4f8; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+  #app {
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .stage-wrap {
+    position: relative; width: 100%; flex: 1 1 auto; min-height: 0;
+    overflow: hidden; background: #10141c;
+  }
+  .stage {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+  }
+  .stage img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; pointer-events: none;
+  }
+  .bg { object-fit: cover !important; z-index: 0; }
+  .l-body    { z-index: 1; }
+  .l-clothes { z-index: 2; }
+  .l-eyeball { z-index: 3; }
+  .l-iris    { z-index: 4; }
+  .l-lashes  { z-index: 5; }
+  .l-brows   { z-index: 6; }
+  .l-closed  { z-index: 7; opacity: 0; transition: opacity 0.09s ease; }
+  .l-hair    { z-index: 8; }
+  .l-hat     { z-index: 9; }
+
+  .eye-part { transition: transform 0.11s ease, opacity 0.11s ease; transform-origin: 50% var(--eye-y); }
+  .eye-part.layer-off { opacity: 0 !important; }
+  .stage.blinking .eye-part:not(.layer-off) { transform: scaleY(0.04); opacity: 0; }
+  .stage.blinking .l-closed:not(.layer-off) { opacity: 1; }
+
+  /* Верхние шкалы */
+  .rings-bar {
+    position: absolute; top: 10px; left: 8px; right: 8px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    z-index: 20; pointer-events: auto;
+  }
+  .ring-item {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    cursor: pointer;
+  }
+  .ring-wrap { position: relative; width: 58px; height: 58px; display: flex; align-items: center; justify-content: center; }
+  .ring-svg { transform: rotate(-90deg); width: 58px; height: 58px; }
+  .ring-bg { fill: none; stroke: #2f394b; stroke-width: 6; }
+  .ring-fg { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .3s; }
+  .ring-inner { position: absolute; inset: 0; width: 58px; height: 58px; }
+  .ring-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .ring-center svg { width: 22px; height: 22px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+  .ring-popup {
+    position: absolute; top: -14px; left: 50%; transform: translate(-50%, 6px);
+    background: rgba(15,20,28,.95); color: #fff; font-size: 11px; font-weight: 700;
+    padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18);
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 30;
+  }
+  .ring-wrap.show-val .ring-popup { opacity: 1; transform: translate(-50%, 0); }
+  .ring-item.low .ring-wrap { animation: pulse 1s infinite; }
+  .ring-item.low .ring-popup { color: #ff7b7b; border-color: rgba(255,92,92,.5); }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+
+  /* Панель ухода снизу */
+  .bottom-panel {
+    width: 100%; background: rgba(24, 29, 39, 0.96);
+    padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 8px;
+    z-index: 25; border-top: 1px solid #2c3545;
+  }
+  .coins-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: #98a2b3; padding: 0 4px;
+  }
+  .coins-row b { color: #fff; }
+  .care-row {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
+  }
+  .care-btn {
+    background: #2b3445; border: 1px solid #3b475c; border-radius: 12px;
+    padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: #e2e8f0; font-size: 10px; cursor: pointer; position: relative;
+  }
+  .care-btn:active { transform: scale(.96); }
+  .care-btn svg { width: 22px; height: 22px; fill: currentColor; }
+  .care-btn.disabled { opacity: .45; }
+  .care-btn .cd {
+    position: absolute; top: -5px; right: -3px; background: #141922;
+    border: 1px solid #3b475c; border-radius: 999px; font-size: 8px; padding: 1px 4px; color: #ffb020;
+  }
+  .care-btn .price { font-size: 9px; color: #98a2b3; }
+
+  /* Гардероб-режим */
+  .wardrobe-ui {
+    position: absolute; inset: 0; z-index: 40; pointer-events: none;
+  }
+  .wardrobe-ui.hidden { display: none; }
+  .w-arrow {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 52px; height: 72px; border-radius: 16px;
+    background: rgba(24,29,39,.75); border: 1px solid rgba(255,255,255,.15);
+    color: #fff; font-size: 28px; display: flex; align-items: center; justify-content: center;
+    pointer-events: auto; cursor: pointer;
+  }
+  .w-arrow:active { background: rgba(24,29,39,.95); transform: translateY(-50%) scale(.95); }
+  .w-left { left: 8px; }
+  .w-right { right: 8px; }
+
+  .w-categories {
+    position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; background: rgba(20,25,34,.88);
+    padding: 6px; border-radius: 999px; border: 1px solid #303a4d;
+    pointer-events: auto;
+  }
+  .w-cat-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: none;
+    background: transparent; color: #98a2b3; font-size: 18px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .w-cat-btn.active { background: #3a2b3d; color: #fff; box-shadow: inset 0 0 0 1.5px #ff66cc; }
+
+  .w-check {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    width: 62px; height: 62px; border-radius: 50%;
+    background: #4cd964; color: #0d2a12; border: none; font-size: 28px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    pointer-events: auto; box-shadow: 0 4px 16px rgba(76,217,100,.35);
+  }
+  .w-check:active { transform: translateX(-50%) scale(.94); }
+
+  .w-price-tag {
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,25,34,.92); border: 1px solid #4a5568; color: #ffd86b;
+    padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    pointer-events: none;
+  }
+  .w-price-tag.hidden { display: none; }
+
+  .toast {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.95);
+    background: rgba(15,20,28,.95); color: #fff; padding: 12px 18px; border-radius: 14px;
+    font-size: 14px; font-weight: 600; z-index: 100; opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; text-align: center; border: 1px solid #3a465c;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .loading {
+    position: fixed; inset: 0; background: #161b24; display: flex; align-items: center;
+    justify-content: center; z-index: 200; font-size: 15px; color: #98a2b3;
+  }
+</style>
+</head>
+<body>
+<div class="loading" id="loading">Загружаем малыша...</div>
+
+<div id="app" style="display:none;">
+  <div class="stage-wrap">
+    <!-- Шкалы -->
+    <div class="rings-bar" id="ringsBar"></div>
+
+    <!-- Сцена -->
+    <div class="stage" id="stage">
+      <img class="bg" src="/assets/infant/0-6/background.jpg" alt="">
+      <img class="l-body" id="layerBody" alt="">
+      <img class="l-clothes" id="layerClothes" alt="">
+      <img class="l-eyeball eye-part" id="layerEyeball" src="/assets/infant/0-6/eyes/baby1_eyeball.png" alt="">
+      <img class="l-iris eye-part" id="layerIris" alt="">
+      <img class="l-lashes eye-part" id="layerLashes" src="/assets/infant/0-6/eyes/baby1_eyelashes.png" alt="">
+      <img class="l-brows" id="layerBrows" alt="">
+      <img class="l-closed" id="layerClosed" src="/assets/infant/0-6/eyes/baby_closed_eyelids.png" alt="">
+      <img class="l-hair" id="layerHair" alt="">
+      <img class="l-hat" id="layerHat" alt="" style="display:none;">
+    </div>
+
+    <!-- UI гардероба поверх сцены -->
+    <div class="wardrobe-ui hidden" id="wardrobeUi">
+      <div class="w-price-tag hidden" id="wPriceTag">10 🪙</div>
+      <button class="w-arrow w-left" id="wPrev">◀</button>
+      <button class="w-arrow w-right" id="wNext">▶</button>
+      <div class="w-categories" id="wCategories">
+        <button class="w-cat-btn active" data-cat="skin" title="Кожа">🎨</button>
+        <button class="w-cat-btn" data-cat="hair" title="Причёска">💇</button>
+        <button class="w-cat-btn" data-cat="hairColor" title="Цвет волос">🖌️</button>
+        <button class="w-cat-btn" data-cat="eyeColor" title="Цвет глаз">👁️</button>
+        <button class="w-cat-btn" data-cat="clothes" title="Одежда">👕</button>
+        <button class="w-cat-btn" data-cat="hat" title="Шапка">🧢</button>
+      </div>
+      <button class="w-check" id="wCheck">✓</button>
+    </div>
+  </div>
+
+  <!-- Нижняя панель (скрывается в гардеробе) -->
+  <div class="bottom-panel" id="bottomPanel">
+    <div class="coins-row">
+      <span>🪙 Твой баланс: <b id="coinsUser">0</b></span>
+      <span id="budgetInfo">Бюджет раздельный</span>
+    </div>
+    <div class="care-row">
+      <button class="care-btn" data-action="feed">
+        <svg viewBox="0 0 24 24"><path d="M18 2a1 1 0 0 1 1 1v4a4 4 0 0 1-3 3.87V20a1 1 0 0 1-2 0v-9.13A4 4 0 0 1 11 7V3a1 1 0 1 1 2 0v4a2 2 0 0 0 1 1.73V3a1 1 0 1 1 2 0v5.73A2 2 0 0 0 17 7V3a1 1 0 0 1 1-1zM6 2a1 1 0 0 1 1 1v5a3 3 0 0 1-2 2.83V20a1 1 0 0 1-2 0V10.83A3 3 0 0 1 1 8V3a1 1 0 0 1 2 0v4a1 1 0 0 0 1 1V3a1 1 0 0 1 2 0z"/></svg>
+        <span>Корм</span><span class="price">30🪙</span>
+        <span class="cd" id="cd-feed" style="display:none;"></span>
+      </button>
+      <button class="care-btn" data-action="sleep">
+        <svg viewBox="0 0 24 24"><path d="M7 12h11a2 2 0 0 1 2 2v5h1a1 1 0 0 1 0 2H3a1 1 0 0 1 0-2h1v-5a2 2 0 0 1 2-2h1zm11 2H7v5h11v-5zM5 4a1 1 0 0 1 1 1v4h12V5a1 1 0 0 1 2 0v5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a1 1 0 0 1 1-1z"/></svg>
+        <span>Сон</span>
+        <span class="cd" id="cd-sleep" style="display:none;"></span>
+      </button>
+      <button class="care-btn" data-action="play">
+        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1-8.5 15.2A1 1 0 0 1 5 15.8 10 10 0 0 0 12 2zm-3.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-1 6.5a4 4 0 0 1-5 0 1 1 0 1 0-1.3 1.5 6 6 0 0 0 7.6 0 1 1 0 0 0-1.3-1.5z"/></svg>
+        <span>Игра</span>
+        <span class="cd" id="cd-play" style="display:none;"></span>
+      </button>
+      <button class="care-btn" data-action="walk">
+        <svg viewBox="0 0 24 24"><path d="M13 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-3.5 5.5 2-1.5 2.5 2.5 2.5-1.5 1 1.7-3.5 2.3-2-2-1.5 4.5 3 3V21a1 1 0 0 1-2 0v-1.5l-3.5-3.5 1-5-2 1.5V15a1 1 0 0 1-2 0v-3.5l3.5-2.5z"/></svg>
+        <span>Гулять</span>
+        <span class="cd" id="cd-walk" style="display:none;"></span>
+      </button>
+      <button class="care-btn" data-action="doctor">
+        <svg viewBox="0 0 24 24"><path d="M9 3h6a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2zm0 2v2h6V5H9zm3 4a1 1 0 0 0-1 1v2h-2a1 1 0 1 0 0 2h2v2a1 1 0 1 0 2 0v-2h2a1 1 0 1 0 0-2h-2v-2a1 1 0 0 0-1-1z"/></svg>
+        <span>Врач</span><span class="price">120🪙</span>
+        <span class="cd" id="cd-doctor" style="display:none;"></span>
+      </button>
+      <button class="care-btn" id="btnWardrobe">
+        <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l6.5 3.75a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-6.52a2 2 0 0 1 1-1.73L11 7V5.73A2 2 0 0 1 12 2z"/></svg>
+        <span>Гардероб</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+
+  const qs = new URLSearchParams(location.search);
+  const chatId = Number(qs.get("chat_id") || tg.initDataUnsafe?.start_param || 0);
+  const userId = Number(qs.get("user_id") || tg.initDataUnsafe?.user?.id || 0);
+
+  const BASE = '/assets/infant/0-6/';
+  const BODIES_HAPPY = ['body1_happy.png', 'body2_happy.png', 'body3_happy.png', 'body4_happy.png'];
+  const BODIES_ALL = [
+    'body1_happy.png', 'body1_sad.png',
+    'body2_happy.png', 'body2_sad.png',
+    'body3_happy.png', 'body3_sad.png',
+    'body4_happy.png', 'body4_sad.png'
+  ];
+  const CLOTHES = Array.from({length: 8}, (_, i) => String(i));
+  const HAIRS = ['01', '02', '03', '04', '05'];
+  const HATS = ['', ...Array.from({length: 11}, (_, i) => String(i + 1))];
+
+  let state = null;
+  let child = null;
+  let unlockedClothes = new Set(['0']);
+  let unlockedHats = new Set();
+
+  // Гардероб
+  let wardrobeOpen = false;
+  let wCategory = 'skin'; // skin | hair | hairColor | eyeColor | clothes | hat
+  let temp = {}; // временные изменения внешности до нажатия ✓
+
+  const elStage = document.getElementById('stage');
+  const elBody = document.getElementById('layerBody');
+  const elClothes = document.getElementById('layerClothes');
+  const elHair = document.getElementById('layerHair');
+  const elHat = document.getElementById('layerHat');
+  const elBrows = document.getElementById('layerBrows');
+  const elIris = document.getElementById('layerIris');
+  const elClosed = document.getElementById('layerClosed');
+
+  const grayCache = {};
+  const tintedCache = {}; // key -> dataUrl
+
+  const STATS_META = [
+    { key: 'hunger', label: 'Голод', color: '#ffb020', path: 'M18.94 2.002l.1 -.001l.096 .008l.095 .018l.094 .027l.092 .037l.086 .045l.08 .052l.076 .06l.076 .074l.06 .072l.03 .04l.051 .084l.043 .088l.034 .091l.025 .094l.02 .15l.002 18.059a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1v-1h-4a1 1 0 0 1 -1 -.994c-.033 -5.323 .97 -8.482 5.005 -12.434l.317 -.307l.072 -.06l.04 -.03l.084 -.051l.088 -.043l.091 -.034l.094 -.025zm-7.94 .998a1 1 0 0 1 1 1v3a4 4 0 0 1 -3 3.874v10.126a1 1 0 0 1 -2 0v-10.126a4 4 0 0 1 -3 -3.874v-3a1 1 0 1 1 2 0v3a2 2 0 0 0 1 1.732v-4.732a1 1 0 1 1 2 0l.001 4.732a2 2 0 0 0 .999 -1.732v-3a1 1 0 0 1 1 -1' },
+    { key: 'energy', label: 'Энергия', color: '#5b9dff', path: 'M13 2l.018 .001l.016 .001l.083 .005l.011 .002h.011l.038 .009l.052 .008l.016 .006l.011 .001l.029 .011l.052 .014l.019 .009l.015 .004l.028 .014l.04 .017l.021 .012l.022 .01l.023 .015l.031 .017l.034 .024l.018 .011l.013 .012l.024 .017l.038 .034l.022 .017l.008 .01l.014 .012l.036 .041l.026 .027l.006 .009c.12 .147 .196 .322 .218 .513l.001 .012l.002 .041l.004 .064v6h5a1 1 0 0 1 .868 1.497l-.06 .091l-8 11c-.568 .783 -1.808 .38 -1.808 -.588v-6h-5a1 1 0 0 1 -.868 -1.497l.06 -.091l8 -11l.01 -.013l.018 -.024l.033 -.038l.018 -.022l.009 -.008l.013 -.014l.04 -.036l.028 -.026l.008 -.006a1 1 0 0 1 .402 -.199l.011 -.001l.027 -.005l.074 -.013l.011 -.001l.041 -.002z' },
+    { key: 'happiness', label: 'Досуг', color: '#ff66b3', path: 'M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 7.046 -9.232a3 3 0 0 0 2.949 3.556a1 1 0 0 0 0 -2l-.117 -.007a1 1 0 0 1 .117 -1.993c1.726 0 3.453 .447 5 1.34zm-1.8 10.946a1 1 0 0 0 -1.414 .014a2.5 2.5 0 0 1 -3.572 0a1 1 0 0 0 -1.428 1.4a4.5 4.5 0 0 0 6.428 0a1 1 0 0 0 -.014 -1.414zm-6.19 -5.286l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993zm6 0l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993z' },
+    { key: 'health', label: 'Здоровье', color: '#4cd964', path: 'M20.207 3.793a5.95 5.95 0 0 1 0 8.414l-8 8a5.95 5.95 0 0 1 -8.414 -8.414l8 -8a5.95 5.95 0 0 1 8.414 0m-7 1.414l-4.294 4.293l5.586 5.586l4.294 -4.292a3.95 3.95 0 1 0 -5.586 -5.586' }
+  ];
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function hexToHsl(hex) {
+    let r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+    let max = Math.max(r,g,b), min = Math.min(r,g,b), h = 0, s = 0, l = (max+min)/2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d/(2-max-min) : d/(max+min);
+      switch(max){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;case b:h=(r-g)/d+4;break;}
+      h /= 6;
+    }
+    return { h: h*360, s, l };
+  }
+  function hslToRgb(h,s,l){
+    let r,g,b;
+    if(s===0){r=g=b=l;}else{
+      const hue2rgb=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;};
+      const q=l<0.5?l*(1+s):l+s-l*s, p=2*l-q;
+      r=hue2rgb(p,q,h+1/3); g=hue2rgb(p,q,h); b=hue2rgb(p,q,h-1/3);
+    }
+    return [r,g,b];
+  }
+  function rgbToHsl(r,g,b){
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    let h=0,s=0,l=(max+min)/2;
+    if(max!==min){
+      const d=max-min;
+      s=l>0.5?d/(2-max-min):d/(max+min);
+      switch(max){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;case b:h=(r-g)/d+4;break;}
+      h/=6;
+    }
+    return {h:h*360,s,l};
+  }
+  function hslToHex(h,s,l){
+    const rgb=hslToRgb(h/360,s/100,l/100);
+    return '#'+rgb.map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');
+  }
+
+  function loadGray(src) {
+    return new Promise((resolve) => {
+      if (grayCache[src]) return resolve(grayCache[src]);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0,0,c.width,c.height);
+        grayCache[src] = { w: c.width, h: c.height, data: new Uint8ClampedArray(d.data) };
+        resolve(grayCache[src]);
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function getTinted(src, hex) {
+    const key = src + '|' + hex;
+    if (tintedCache[key]) return tintedCache[key];
+    const c = grayCache[src];
+    if (!c) return '';
+    const canvas = document.createElement('canvas');
+    canvas.width = c.w; canvas.height = c.h;
+    const ctx = canvas.getContext('2d');
+    const out = ctx.createImageData(c.w, c.h);
+    const sd = c.data, od = out.data;
+    const target = hexToHsl(hex);
+    for (let i = 0; i < sd.length; i += 4) {
+      const a = sd[i+3];
+      od[i+3] = a;
+      if (a === 0) continue;
+      const hsl = rgbToHsl(sd[i]/255, sd[i+1]/255, sd[i+2]/255);
+      const localDiff = (hsl.l - 0.55) * 0.9;
+      const newL = Math.max(0, Math.min(1, target.l + localDiff));
+      const rgb = hslToRgb(target.h/360, target.s, newL);
+      od[i] = Math.round(rgb[0]*255);
+      od[i+1] = Math.round(rgb[1]*255);
+      od[i+2] = Math.round(rgb[2]*255);
+    }
+    ctx.putImageData(out, 0, 0);
+    const url = canvas.toDataURL('image/png');
+    tintedCache[key] = url;
+    return url;
+  }
+
+  // Рендер шкал
+  function renderRings() {
+    const bar = document.getElementById('ringsBar');
+    if (!child) return;
+    bar.innerHTML = '';
+    const R = 24.5, C = 2 * Math.PI * R;
+    STATS_META.forEach(meta => {
+      const val = Math.max(0, Math.min(100, child[meta.key]));
+      const col = val < 20 ? '#ff5c5c' : (val < 45 ? '#ffb020' : meta.color);
+      const offset = C * (1 - val / 100);
+      const item = document.createElement('div');
+      item.className = 'ring-item' + (val < 20 ? ' low' : '');
+      item.innerHTML = `
+        <div class="ring-wrap" id="wrap-${meta.key}">
+          <div class="ring-popup" id="popup-${meta.key}">${val}%</div>
+          <svg class="ring-svg" viewBox="0 0 56 56">
+            <circle class="ring-bg" cx="28" cy="28" r="${R}"></circle>
+            <circle class="ring-fg" cx="28" cy="28" r="${R}" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"></circle>
+          </svg>
+          <svg class="ring-inner" viewBox="0 0 56 56">
+            <circle cx="28" cy="28" r="19" fill="${col}22" stroke="${col}55" stroke-width="1"></circle>
+          </svg>
+          <div class="ring-center" style="color:${col}">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+              <path d="${meta.path}"/>
+            </svg>
+          </div>
+        </div>
+        <div style="font-size:10px;color:#98a2b3;margin-top:2px;">${meta.label}</div>
+      `;
+      item.addEventListener('click', () => {
+        const wrap = document.getElementById(`wrap-${meta.key}`);
+        const popup = document.getElementById(`popup-${meta.key}`);
+        wrap.classList.add('show-val');
+        clearTimeout(wrap._t);
+        wrap._t = setTimeout(() => wrap.classList.remove('show-val'), 5000);
+      });
+      bar.appendChild(item);
+    });
+  }
+
+  // Главное обновление слоёв
+  function applyAppearance() {
+    if (!child) return;
+    const skinNum = Number(temp.skin || child.skin || 2);
+    const isSad = wardrobeOpen ? false : Boolean(child.is_sad);
+    const bodyFile = `body${skinNum}_${isSad ? 'sad' : 'happy'}.png`;
+
+    elBody.src = BASE + 'body/' + bodyFile;
+
+    const clothesIdx = String(temp.clothes !== undefined ? temp.clothes : (child.clothes || '0'));
+    elClothes.src = BASE + 'clothes/baby_clothes' + clothesIdx + '.png';
+
+    const hairNum = String(temp.hair !== undefined ? temp.hair : (child.hair || '01')).padStart(2, '0');
+    const hatVal = String(temp.hat !== undefined ? temp.hat : (child.hat || ''));
+    const hairFile = hatVal ? `baby_hair${hairNum}_bangs.png` : `baby_hair${hairNum}.png`;
+
+    const hairHex = temp.hairColor !== undefined ? temp.hairColor : (child.hair_color || '#5a3e28');
+    const hairSrc = BASE + 'hair/' + hairFile;
+    if (grayCache[hairSrc]) {
+      elHair.src = getTinted(hairSrc, hairHex);
+    }
+
+    const browsSrc = BASE + 'eyes/' + (isSad ? 'baby1_brows_sad.png' : 'baby1_brows.png');
+    if (grayCache[browsSrc]) {
+      elBrows.src = getTinted(browsSrc, hairHex);
+    }
+
+    const eyeHex = temp.eyeColor !== undefined ? temp.eyeColor : (child.eye_color || '#3c8bd9');
+    const irisSrc = BASE + 'eyes/baby1_iris.png';
+    if (grayCache[irisSrc]) {
+      elIris.src = getTinted(irisSrc, eyeHex);
+    }
+
+    if (hatVal) {
+      elHat.src = BASE + 'hats/baby_hat' + hatVal + '.png';
+      elHat.style.display = 'block';
+    } else {
+      elHat.style.display = 'none';
+    }
+  }
+
+  // Моргание
+  let blinking = false;
+  function blink() {
+    if (blinking) return;
+    blinking = true;
+    elStage.classList.add('blinking');
+    setTimeout(() => {
+      setTimeout(() => {
+        elStage.classList.remove('blinking');
+        setTimeout(() => { blinking = false; }, 130);
+      }, 100);
+    }, 115);
+  }
+  setInterval(() => { if (Math.random() < 0.45) blink(); }, 3600);
+
+  function updateCareButtons() {
+    if (!child || !child.cooldowns) return;
+    const cds = child.cooldowns;
+    ['feed', 'sleep', 'play', 'walk', 'doctor'].forEach(act => {
+      const btn = document.querySelector(`.care-btn[data-action="${act}"]`);
+      const cdEl = document.getElementById('cd-' + act);
+      if (!btn || !cdEl) return;
+      const sec = cds[act] || 0;
+      if (sec > 0) {
+        btn.classList.add('disabled');
+        cdEl.style.display = 'block';
+        const m = Math.floor(sec / 60);
+        cdEl.textContent = m >= 60 ? Math.floor(m/60) + 'ч' : m + 'м';
+      } else {
+        btn.classList.remove('disabled');
+        cdEl.style.display = 'none';
+      }
+    });
+  }
+
+  async function fetchChild() {
+    if (!chatId || !userId) {
+      document.getElementById('loading').textContent = 'Открой через команду /test_child в чате';
+      return;
+    }
+    const res = await fetch(`/api/child?chat_id=${chatId}&user_id=${userId}`);
+    const data = await res.json();
+    if (!data.ok) {
+      document.getElementById('loading').textContent = 'Ребёнок не найден. Напиши /test_child в чате.';
+      return;
+    }
+    state = data;
+    child = data.child;
+    unlockedClothes = new Set((data.unlocked_clothes || ['0']).map(String));
+    unlockedHats = new Set((data.unlocked_hats || []).map(String));
+
+    document.getElementById('coinsUser').textContent = data.coins_user;
+    document.getElementById('budgetInfo').textContent = data.shared_budget ? 'Общий бюджет' : 'Бюджет раздельный';
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+
+    renderRings();
+    applyAppearance();
+    updateCareButtons();
+  }
+
+  async function doCare(action) {
+    if (!child) return;
+    const sec = child.cooldowns?.[action] || 0;
+    if (sec > 0) { toast('Ещё рано!'); return; }
+    const res = await fetch('/api/child/care', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: chatId, user_id: userId, action})
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      if (data.error === 'no_coins') toast('Не хватает монет!');
+      else if (data.error === 'cooldown') toast('Ещё рано!');
+      else toast('Ошибка');
+      return;
+    }
+    toast('Готово!');
+    await fetchChild();
+  }
+
+  document.querySelectorAll('.care-btn[data-action]').forEach(btn => {
+    btn.addEventListener('click', () => doCare(btn.dataset.action));
+  });
+
+  // ---------- ГАРДЕРОБ ----------
+  const wardrobeUi = document.getElementById('wardrobeUi');
+  const bottomPanel = document.getElementById('bottomPanel');
+  const wPriceTag = document.getElementById('wPriceTag');
+
+  function openWardrobe() {
+    wardrobeOpen = true;
+    wCategory = 'skin';
+    temp = {
+      skin: String(child.skin || '2'),
+      hair: String(child.hair || '01').padStart(2, '0'),
+      clothes: String(child.clothes || '0'),
+      hat: String(child.hat || ''),
+      hairColor: child.hair_color || '#5a3e28',
+      eyeColor: child.eye_color || '#3c8bd9'
+    };
+    document.querySelectorAll('.w-cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === wCategory));
+    wardrobeUi.classList.remove('hidden');
+    bottomPanel.style.display = 'none';
+    document.getElementById('ringsBar').style.display = 'none';
+    applyAppearance();
+    updateWardrobeTag();
+  }
+
+  async function closeWardrobe(save) {
+    wardrobeOpen = false;
+    wardrobeUi.classList.add('hidden');
+    bottomPanel.style.display = 'flex';
+    document.getElementById('ringsBar').style.display = 'grid';
+
+    if (save) {
+      // Проверяем, нужно ли докупить одежду/шапку
+      let needBuyType = null, needBuyId = null;
+      if (String(temp.clothes) !== '0' && !unlockedClothes.has(String(temp.clothes))) {
+        needBuyType = 'clothes'; needBuyId = String(temp.clothes);
+      } else if (String(temp.hat) && !unlockedHats.has(String(temp.hat))) {
+        needBuyType = 'hat'; needBuyId = String(temp.hat);
+      }
+
+      if (needBuyType) {
+        const res = await fetch('/api/child/buy', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({chat_id: chatId, user_id: userId, item_type: needBuyType, item_id: needBuyId})
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          toast(data.error === 'no_coins' ? 'Не хватает 10 монет!' : 'Ошибка покупки');
+          wardrobeOpen = true;
+          wardrobeUi.classList.remove('hidden');
+          bottomPanel.style.display = 'none';
+          document.getElementById('ringsBar').style.display = 'none';
+          return;
+        }
+        if (needBuyType === 'clothes') unlockedClothes.add(needBuyId);
+        else unlockedHats.add(needBuyId);
+      }
+
+      const res = await fetch('/api/child/customize', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          chat_id: chatId, user_id: userId,
+          skin: temp.skin, hair: temp.hair, clothes: temp.clothes, hat: temp.hat,
+          hair_color: temp.hairColor, hair_light: 45,
+          eye_color: temp.eyeColor, eye_light: 50
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) { toast('Ошибка сохранения'); }
+    }
+
+    await fetchChild();
+  }
+
+  function updateWardrobeTag() {
+    let locked = false;
+    let priceText = '';
+    if (wCategory === 'clothes' && String(temp.clothes) !== '0' && !unlockedClothes.has(String(temp.clothes))) {
+      locked = true; priceText = '10 🪙 (купить и надеть)';
+    }
+    if (wCategory === 'hat' && String(temp.hat) && !unlockedHats.has(String(temp.hat))) {
+      locked = true; priceText = '10 🪙 (купить и надеть)';
+    }
+    if (locked) {
+      wPriceTag.textContent = priceText;
+      wPriceTag.classList.remove('hidden');
+    } else {
+      wPriceTag.classList.add('hidden');
+    }
+  }
+
+  document.getElementById('wPrev').onclick = () => cycleWardrobe(-1);
+  document.getElementById('wNext').onclick = () => cycleWardrobe(1);
+
+  function cycleWardrobe(dir) {
+    if (wCategory === 'skin') {
+      const cur = Number(temp.skin) || 2;
+      let idx = cur - 1; // 0..3
+      idx = (idx + dir + 4) % 4;
+      temp.skin = String(idx + 1);
+    } else if (wCategory === 'hair') {
+      let idx = HAIRS.indexOf(temp.hair);
+      idx = (idx + dir + HAIRS.length) % HAIRS.length;
+      temp.hair = HAIRS[idx];
+    } else if (wCategory === 'clothes') {
+      let idx = CLOTHES.indexOf(String(temp.clothes));
+      if (idx < 0) idx = 0;
+      idx = (idx + dir + CLOTHES.length) % CLOTHES.length;
+      temp.clothes = CLOTHES[idx];
+    } else if (wCategory === 'hat') {
+      let idx = HATS.indexOf(String(temp.hat));
+      if (idx < 0) idx = 0;
+      idx = (idx + dir + HATS.length) % HATS.length;
+      temp.hat = HATS[idx];
+    } else if (wCategory === 'hairColor') {
+      const hsl = hexToHsl(temp.hairColor);
+      let h = (hsl.h + dir * 20 + 360) % 360;
+      temp.hairColor = hslToHex(h, hsl.s * 100, Math.max(15, hsl.l * 100));
+    } else if (wCategory === 'eyeColor') {
+      const hsl = hexToHsl(temp.eyeColor);
+      let h = (hsl.h + dir * 20 + 360) % 360;
+      temp.eyeColor = hslToHex(h, hsl.s * 100, Math.max(20, hsl.l * 100));
+    }
+    applyAppearance();
+    updateWardrobeTag();
+  }
+
+  document.querySelectorAll('.w-cat-btn').forEach(btn => {
+    btn.onclick = () => {
+      wCategory = btn.dataset.cat;
+      document.querySelectorAll('.w-cat-btn').forEach(b => b.classList.toggle('active', b === btn));
+      updateWardrobeTag();
+    };
+  });
+
+  document.getElementById('btnWardrobe').onclick = openWardrobe;
+  document.getElementById('wCheck').onclick = () => closeWardrobe(true);
+
+  // Предзагрузка серых слоёв + запуск
+  async function init() {
+    const allGray = [
+      ...HAIRS.map(h => BASE + `hair/baby_hair${h}.png`),
+      ...HAIRS.map(h => BASE + `hair/baby_hair${h}_bangs.png`),
+      BASE + 'eyes/baby1_iris.png',
+      BASE + 'eyes/baby1_brows.png',
+      BASE + 'eyes/baby1_brows_sad.png'
+    ];
+    await Promise.all(allGray.map(loadGray));
+    await fetchChild();
+    // Автообновление каждые 3 сек
+    setInterval(() => {
+      if (!wardrobeOpen && document.visibilityState === 'visible') fetchChild();
+    }, 3000);
+  }
+
+  init();
+</script>
+</body>
+</html>
