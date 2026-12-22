@@ -12,14 +12,18 @@ from aiogram.enums import ParseMode
 from aiogram.filters import Command
 from aiogram.types import (
     Message, Update, CallbackQuery,
-    InlineKeyboardMarkup, InlineKeyboardButton
+    InlineKeyboardMarkup, InlineKeyboardButton,
+    WebAppInfo
 )
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Query
+from fastapi.responses import JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from config import BOT_TOKEN, WEBHOOK_PATH, DB_PATH
 from database import (
     init_db, get_or_create_user, get_user_by_username, add_coins, spend_coins,
-    get_sympathy, set_sympathy, log_date, get_active_marriage
+    get_sympathy, set_sympathy, log_date, get_active_marriage, get_or_create_test_child
 )
 from texts import (
     FLIRT_PHRASES, DAILY_EVENTS,
@@ -35,39 +39,45 @@ bot = Bot(
 dp = Dispatcher()
 app = FastAPI()
 
-# Кэши в памяти (для красивого отображения имён и приглашений)
+try:
+    app.mount("/assets", StaticFiles(directory="assets"), name="assets")
+except Exception as e:
+    logging.warning(f"assets mount skipped: {e}")
+
+try:
+    app.mount("/webapp", StaticFiles(directory="webapp", html=True), name="webapp")
+except Exception as e:
+    logging.warning(f"webapp mount skipped: {e}")
+
+WEBAPP_BASE_URL = "https://racco-family-bot.onrender.com/webapp"
+
 USER_NAMES = {}
 INVITES = {}
 INVITE_SEQ = 0
 DATE_VOTES = {}
 
+# ------------------ Вспомогательные функции ------------------
 
 def safe(t: str) -> str:
     return html.escape(t or "")
 
-
 def fmt_coins(n: int) -> str:
     return f"🪙 <b>{n}</b> монет"
 
-
 def today_str():
     return datetime.utcnow().strftime("%Y-%m-%d")
-
 
 def cache_user(first_name: str, user_id: int):
     if first_name:
         USER_NAMES[user_id] = first_name
 
-
 def get_cached_name(user_id: int, fallback: str = "Игрок") -> str:
     return USER_NAMES.get(user_id, fallback)
-
 
 def new_invite_id() -> int:
     global INVITE_SEQ
     INVITE_SEQ += 1
     return INVITE_SEQ
-
 
 async def resolve_target(message: Message):
     if message.reply_to_message and message.reply_to_message.from_user:
@@ -82,7 +92,6 @@ async def resolve_target(message: Message):
                 found = await get_user_by_username(uname)
                 if found:
                     target_id = found[0]
-                    # В БД хранится username; если в кэше есть имя — берём его
                     name = USER_NAMES.get(target_id, uname)
                     return target_id, name
                 await message.answer(
@@ -93,6 +102,13 @@ async def resolve_target(message: Message):
     await message.answer("Ответь на сообщение пользователя или укажи @username.")
     return None, None
 
+def child_webapp_kb(chat_id: int):
+    url = f"{WEBAPP_BASE_URL}?chat_id={chat_id}"
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="👶 Уход за ребёнком", web_app=WebAppInfo(url=url))
+    ]])
+
+# ------------------ Команды бота ------------------
 
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
@@ -100,10 +116,9 @@ async def cmd_start(message: Message):
     await get_or_create_user(message.from_user.id, message.from_user.username)
     await message.answer(
         "Привет! Я семейный бот для флуда. 💞\n"
-        "Доступно: /help, /profile, /flirt, /date, /sympathy, /event\n"
+        "Доступно: /help, /profile, /flirt, /date, /sympathy, /event, /test_child\n"
         "Свадьбы, дети и Mini App — на следующих этапах."
     )
-
 
 @dp.message(Command("help"))
 async def cmd_help(message: Message):
@@ -113,9 +128,28 @@ async def cmd_help(message: Message):
         "/flirt — флирт (кулдаун 2 ч)\n"
         "/date — позвать на свидание (1 раз в день)\n"
         "/sympathy — шкала симпатии\n"
-        "/event — случайное событие дня"
+        "/event — случайное событие дня\n"
+        "/test_child — создать тестового ребёнка и открыть Mini App"
     )
 
+@dp.message(Command("test_child"))
+async def cmd_test_child(message: Message):
+    cache_user(message.from_user.first_name, message.from_user.id)
+    await get_or_create_user(message.from_user.id, message.from_user.username)
+    partner_id = None
+    if message.reply_to_message and message.reply_to_message.from_user:
+        partner_id = message.reply_to_message.from_user.id
+        if partner_id == message.from_user.id:
+            partner_id = None
+
+    child_id, marriage_id = await get_or_create_test_child(
+        message.chat.id, message.from_user.id, partner_id
+    )
+    await message.answer(
+        "👶 Тестовый ребёнок готов! Открой Mini App, чтобы ухаживать, переодевать и покупать вещи.\n"
+        f"<i>ID ребёнка: {child_id}</i>",
+        reply_markup=child_webapp_kb(message.chat.id)
+    )
 
 @dp.message(Command("profile"))
 async def cmd_profile(message: Message):
@@ -125,7 +159,6 @@ async def cmd_profile(message: Message):
         f"👤 <b>{safe(message.from_user.full_name)}</b>\n"
         f"{fmt_coins(row[0])}"
     )
-
 
 @dp.message(Command("flirt"))
 async def cmd_flirt(message: Message):
@@ -164,7 +197,6 @@ async def cmd_flirt(message: Message):
     )
     await message.answer(f"{phrase}\n💗 Симпатия: <b>{score}/300</b> (+{delta})")
 
-
 @dp.message(Command("sympathy"))
 async def cmd_sympathy(message: Message):
     target_id, target_name = await resolve_target(message)
@@ -176,7 +208,6 @@ async def cmd_sympathy(message: Message):
         f"💗 Симпатия между <b>{safe(message.from_user.first_name)}</b> и <b>{safe(target_name)}</b>: "
         f"<b>{score}/300</b>"
     )
-
 
 @dp.message(Command("date"))
 async def cmd_date(message: Message):
@@ -224,7 +255,6 @@ async def cmd_date(message: Message):
         f"<i>Согласишься?</i>",
         reply_markup=kb
     )
-
 
 @dp.callback_query(lambda c: c.data and (c.data.startswith("dacc|") or c.data.startswith("ddec|")))
 async def cb_date_answer(call: CallbackQuery):
@@ -284,7 +314,6 @@ async def cb_date_answer(call: CallbackQuery):
     )
     await call.answer("Ура!")
 
-
 @dp.callback_query(lambda c: c.data and c.data.startswith("dloc|"))
 async def cb_date_location(call: CallbackQuery):
     cache_user(call.from_user.first_name, call.from_user.id)
@@ -339,10 +368,7 @@ async def cb_date_location(call: CallbackQuery):
         pool = DATE_EVENTS["fail"]
 
     template, dsym, dcoins = random.choice(pool)
-    text = template.format(
-        u=safe(initiator_name),
-        p=safe(target_name)
-    )
+    text = template.format(u=safe(initiator_name), p=safe(target_name))
 
     new_score = min(300, max(0, base_score + info["base"] + dsym))
     if dcoins != 0:
@@ -354,7 +380,7 @@ async def cb_date_location(call: CallbackQuery):
     marriage = await get_active_marriage(chat_id, initiator_id)
     cheat_msg = ""
     if marriage:
-        spouse_id = marriage[1] if marriage[0] == initiator_id else marriage[0]
+        spouse_id = marriage[2] if marriage[1] == initiator_id else marriage[1]
         if spouse_id != target_id and random.random() < 0.30:
             m_a, m_b = sorted((initiator_id, spouse_id))
             m_row = await get_sympathy(chat_id, m_a, m_b)
@@ -392,7 +418,6 @@ async def cb_date_location(call: CallbackQuery):
     asyncio.create_task(resolve_date_vote(date_id, call.message))
     await call.answer("Свидание началось!")
 
-
 @dp.callback_query(lambda c: c.data and c.data.startswith("dint|"))
 async def cb_date_interfere(call: CallbackQuery):
     parts = call.data.split("|")
@@ -416,7 +441,6 @@ async def cb_date_interfere(call: CallbackQuery):
 
     await call.answer("Голос учтён!")
 
-
 async def resolve_date_vote(date_id: int, message: Message):
     await asyncio.sleep(30)
     data = DATE_VOTES.pop(date_id, None)
@@ -434,10 +458,7 @@ async def resolve_date_vote(date_id: int, message: Message):
 
     if interfere:
         tmpl, dsym, dcoins = random.choice(INTERFERENCE_EVENTS)
-        extra = "\n" + tmpl.format(
-            u=safe(data["u_name"]),
-            p=safe(data["target_name"])
-        )
+        extra = "\n" + tmpl.format(u=safe(data["u_name"]), p=safe(data["target_name"]))
         new_score = min(300, max(0, new_score + dsym))
         await set_sympathy(data["chat_id"], data["a"], data["b"], new_score)
         extra += f"\n💗 Итоговая симпатия: <b>{new_score}/300</b>"
@@ -447,7 +468,6 @@ async def resolve_date_vote(date_id: int, message: Message):
         await message.reply(f"🎲 {result_line}{extra}")
     except Exception:
         pass
-
 
 @dp.message(Command("event"))
 async def cmd_event(message: Message):
@@ -489,6 +509,297 @@ async def cmd_event(message: Message):
     )
     await message.answer(f"🎲 {msg}\n{fmt_coins(new_coins)}")
 
+# ------------------ API для Mini App (ребёнок) ------------------
+
+async def get_parent_and_child(chat_id: int, user_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT id, user_a, user_b, shared_budget FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
+            (chat_id, user_id, user_id)
+        )
+        marriage = await cur.fetchone()
+        if not marriage:
+            return None, None, None
+        cur = await db.execute(
+            "SELECT * FROM children WHERE marriage_id=? AND taken_by_service=0 ORDER BY id DESC LIMIT 1",
+            (marriage[0],)
+        )
+        child = await cur.fetchone()
+        cur = await db.execute("SELECT name FROM children WHERE marriage_id=?", (marriage[0],))
+        return marriage, child, None
+
+async def apply_decay_and_get_child(chat_id: int, user_id: int):
+    marriage, child, _ = await get_parent_and_child(chat_id, user_id)
+    if not child:
+        return None, None
+
+    now = int(time.time())
+    last_upd = child[26] if len(child) > 26 and child[26] else now
+    elapsed_h = max(0.0, (now - last_upd) / 3600.0)
+
+    hunger = float(child[6])
+    energy = float(child[7])
+    happiness = float(child[8])  # Досуг
+    health = float(child[9])
+
+    if elapsed_h > 0:
+        hunger -= 4.0 * elapsed_h
+        energy -= 3.0 * elapsed_h
+        happiness -= 2.0 * elapsed_h
+        if hunger < 20 or energy < 20:
+            health -= 5.0 * elapsed_h
+        else:
+            health -= 1.0 * elapsed_h
+
+        hunger = max(0, min(100, round(hunger)))
+        energy = max(0, min(100, round(energy)))
+        happiness = max(0, min(100, round(happiness)))
+        health = max(0, min(100, round(health)))
+
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "UPDATE children SET hunger=?, energy=?, happiness=?, health=?, last_stats_update=? WHERE id=?",
+                (hunger, energy, happiness, health, now, child[0])
+            )
+            await db.commit()
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT * FROM children WHERE id=?", (child[0],))
+        child = await cur.fetchone()
+        cur = await db.execute("SELECT item_type, item_id FROM child_unlocks WHERE child_id=?", (child[0],))
+        unlocks = await cur.fetchall()
+
+    return marriage, (child, unlocks)
+
+@app.get("/api/child")
+async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
+    marriage, res = await apply_decay_and_get_child(chat_id, user_id)
+    if not marriage or not res:
+        return JSONResponse({"ok": False, "error": "no_child"}, status_code=404)
+
+    child, unlocks = res
+    now = int(time.time())
+
+    cur = await aiosqlite.connect(DB_PATH)
+    # Coins of current user and spouse
+    cur = await cur.execute("SELECT coins FROM users WHERE user_id=?", (user_id,))
+    row_u = await cur.fetchone()
+    coins_user = row_u[0] if row_u else 0
+
+    spouse_id = marriage[2] if marriage[1] == user_id else marriage[1]
+    cur = await cur.execute("SELECT coins FROM users WHERE user_id=?", (spouse_id,))
+    row_s = await cur.fetchone()
+    coins_spouse = row_s[0] if row_s else 0
+
+    unlocked_clothes = ["0"]
+    unlocked_hats = []
+    for t, i in unlocks:
+        if t == "clothes":
+            unlocked_clothes.append(str(i))
+        elif t == "hat":
+            unlocked_hats.append(str(i))
+
+    is_sad = (child[6] < 25 or child[7] < 25 or child[8] < 25 or child[9] < 25)
+
+    return {
+        "ok": True,
+        "child": {
+            "id": child[0],
+            "name": child[2],
+            "age_days": child[4],
+            "hunger": child[6],
+            "energy": child[7],
+            "happiness": child[8],
+            "health": child[9],
+            "skin": str(child[10]),
+            "hair": str(child[11]),
+            "clothes": str(child[12] or "0"),
+            "hat": str(child[13] or ""),
+            "hair_color": child[14] or "#5a3e28",
+            "hair_light": child[15] if child[15] is not None else 45,
+            "eye_color": child[16] or "#3c8bd9",
+            "eye_light": child[17] if child[17] is not None else 50,
+            "is_sad": is_sad,
+            "cooldowns": {
+                "feed": max(0, 10800 - (now - (child[20] or 0))),
+                "sleep": max(0, 10800 - (now - (child[21] or 0))),
+                "play": max(0, 3600 - (now - (child[22] or 0))),
+                "walk": max(0, 7200 - (now - (child[23] or 0))),
+                "doctor": max(0, 21600 - (now - (child[24] or 0))),
+            }
+        },
+        "coins_user": coins_user,
+        "coins_spouse": coins_spouse,
+        "shared_budget": bool(marriage[3]),
+        "unlocked_clothes": unlocked_clothes,
+        "unlocked_hats": unlocked_hats,
+    }
+
+async def deduct_family_coins(chat_id: int, user_id: int, amount: int) -> bool:
+    if amount <= 0:
+        return True
+    marriage, _, _ = await get_parent_and_child(chat_id, user_id)
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (user_id,))
+        row = await cur.fetchone()
+        if row and row[0] >= amount:
+            await db.execute("UPDATE users SET coins=coins-? WHERE user_id=?", (amount, user_id))
+            await db.commit()
+            return True
+
+        if marriage and marriage[3] == 1:
+            spouse_id = marriage[2] if marriage[1] == user_id else marriage[1]
+            cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (spouse_id,))
+            row_s = await cur.fetchone()
+            if row_s and row_s[0] >= amount:
+                await db.execute("UPDATE users SET coins=coins-? WHERE user_id=?", (amount, spouse_id))
+                await db.commit()
+                return True
+    return False
+
+class CareReq(BaseModel):
+    chat_id: int
+    user_id: int
+    action: str
+
+@app.post("/api/child/care")
+async def api_child_care(req: CareReq):
+    marriage, res = await apply_decay_and_get_child(req.chat_id, req.user_id)
+    if not marriage or not res:
+        return JSONResponse({"ok": False, "error": "no_child"}, status_code=404)
+
+    child, _ = res
+    now = int(time.time())
+    action = req.action
+
+    if action == "feed":
+        if now - (child[20] or 0) < 10800:
+            return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
+        if not await deduct_family_coins(req.chat_id, req.user_id, 30):
+            return JSONResponse({"ok": False, "error": "no_coins"}, status_code=400)
+        new_hunger = min(100, child[6] + 55)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE children SET hunger=?, last_feed_ts=? WHERE id=?", (new_hunger, now, child[0]))
+            await db.commit()
+    elif action == "sleep":
+        if now - (child[21] or 0) < 10800:
+            return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
+        new_energy = min(100, child[7] + 60)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE children SET energy=?, last_sleep_ts=? WHERE id=?", (new_energy, now, child[0]))
+            await db.commit()
+    elif action == "play":
+        if now - (child[22] or 0) < 3600:
+            return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
+        new_happy = min(100, child[8] + 20)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE children SET happiness=?, last_play_ts=? WHERE id=?", (new_happy, now, child[0]))
+            await db.commit()
+    elif action == "walk":
+        if now - (child[23] or 0) < 7200:
+            return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
+        new_health = min(100, child[9] + 15)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE children SET health=?, last_walk_ts=? WHERE id=?", (new_health, now, child[0]))
+            await db.commit()
+    elif action == "doctor":
+        if now - (child[24] or 0) < 21600:
+            return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
+        if not await deduct_family_coins(req.chat_id, req.user_id, 120):
+            return JSONResponse({"ok": False, "error": "no_coins"}, status_code=400)
+        new_health = min(100, child[9] + 40)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE children SET health=?, last_doctor_ts=? WHERE id=?", (new_health, now, child[0]))
+            await db.commit()
+    else:
+        return JSONResponse({"ok": False, "error": "unknown_action"}, status_code=400)
+
+    return {"ok": True}
+
+class CustomizeReq(BaseModel):
+    chat_id: int
+    user_id: int
+    skin: str
+    hair: str
+    clothes: str
+    hat: str
+    hair_color: str
+    hair_light: int
+    eye_color: str
+    eye_light: int
+
+@app.post("/api/child/customize")
+async def api_child_customize(req: CustomizeReq):
+    marriage, res = await apply_decay_and_get_child(req.chat_id, req.user_id)
+    if not marriage or not res:
+        return JSONResponse({"ok": False, "error": "no_child"}, status_code=404)
+
+    child, unlocks = res
+    unlocked_clothes = {"0"}
+    unlocked_hats = set()
+    for t, i in unlocks:
+        if t == "clothes":
+            unlocked_clothes.add(str(i))
+        elif t == "hat":
+            unlocked_hats.add(str(i))
+
+    if str(req.clothes) not in unlocked_clothes:
+        return JSONResponse({"ok": False, "error": "clothes_locked"}, status_code=400)
+    if str(req.hat) and str(req.hat) not in unlocked_hats:
+        return JSONResponse({"ok": False, "error": "hat_locked"}, status_code=400)
+
+    skin = str(req.skin) if str(req.skin) in {"1", "2", "3", "4"} else "2"
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            """UPDATE children SET skin=?, hair=?, clothes=?, hat=?,
+               hair_color=?, hair_light=?, eye_color=?, eye_light=? WHERE id=?""",
+            (skin, str(req.hair), str(req.clothes), str(req.hat),
+             req.hair_color, int(req.hair_light), req.eye_color, int(req.eye_light), child[0])
+        )
+        await db.commit()
+
+    return {"ok": True}
+
+class BuyReq(BaseModel):
+    chat_id: int
+    user_id: int
+    item_type: str  # clothes | hat
+    item_id: str
+
+@app.post("/api/child/buy")
+async def api_child_buy(req: BuyReq):
+    marriage, res = await apply_decay_and_get_child(req.chat_id, req.user_id)
+    if not marriage or not res:
+        return JSONResponse({"ok": False, "error": "no_child"}, status_code=404)
+
+    child, unlocks = res
+    item_type = req.item_type
+    item_id = str(req.item_id)
+
+    if item_type not in ("clothes", "hat"):
+        return JSONResponse({"ok": False, "error": "bad_type"}, status_code=400)
+    if item_type == "clothes" and item_id == "0":
+        return {"ok": True}
+
+    already = any(t == item_type and str(i) == item_id for t, i in unlocks)
+    if already:
+        return {"ok": True}
+
+    cost = 10
+    if not await deduct_family_coins(req.chat_id, req.user_id, cost):
+        return JSONResponse({"ok": False, "error": "no_coins"}, status_code=400)
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO child_unlocks (child_id, item_type, item_id, bought_by, created_at) VALUES (?, ?, ?, ?, ?)",
+            (child[0], item_type, item_id, req.user_id, int(time.time()))
+        )
+        await db.commit()
+
+    return {"ok": True}
+
+# ------------------ Инфраструктура ------------------
 
 @app.post(WEBHOOK_PATH)
 async def telegram_webhook(request: Request):
@@ -497,11 +808,9 @@ async def telegram_webhook(request: Request):
     await dp.feed_update(bot, update)
     return {"ok": True}
 
-
 @app.on_event("startup")
 async def on_startup():
     await init_db()
-
 
 @app.get("/")
 async def root():

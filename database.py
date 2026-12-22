@@ -43,17 +43,37 @@ CREATE TABLE IF NOT EXISTS children (
     marriage_id INTEGER NOT NULL,
     name TEXT DEFAULT 'Малыш',
     stage TEXT DEFAULT 'infant',
-    age_days INTEGER DEFAULT 0,
+    age_days INTEGER DEFAULT 1,
     hunger INTEGER DEFAULT 80,
     energy INTEGER DEFAULT 80,
     happiness INTEGER DEFAULT 80,
     health INTEGER DEFAULT 80,
-    skin TEXT DEFAULT 'light',
-    hair TEXT DEFAULT 'short',
-    eyes TEXT DEFAULT 'brown',
-    clothes TEXT DEFAULT 'onesie',
+    skin TEXT DEFAULT '2',
+    hair TEXT DEFAULT '01',
+    eyes TEXT DEFAULT 'blue',
+    clothes TEXT DEFAULT '0',
+    hat TEXT DEFAULT '',
+    hair_color TEXT DEFAULT '#5a3e28',
+    hair_light INTEGER DEFAULT 45,
+    eye_color TEXT DEFAULT '#3c8bd9',
+    eye_light INTEGER DEFAULT 50,
+    last_stats_update INTEGER DEFAULT 0,
+    last_feed_ts INTEGER DEFAULT 0,
+    last_sleep_ts INTEGER DEFAULT 0,
+    last_play_ts INTEGER DEFAULT 0,
+    last_walk_ts INTEGER DEFAULT 0,
+    last_doctor_ts INTEGER DEFAULT 0,
     taken_by_service INTEGER DEFAULT 0,
     born_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS child_unlocks (
+    child_id INTEGER NOT NULL,
+    item_type TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    bought_by INTEGER,
+    created_at INTEGER,
+    PRIMARY KEY (child_id, item_type, item_id)
 );
 
 CREATE TABLE IF NOT EXISTS dates_log (
@@ -71,6 +91,25 @@ CREATE TABLE IF NOT EXISTS dates_log (
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
         await db.executescript(SCHEMA)
+        # Мягкая миграция, если старая таблица children уже была создана без новых полей
+        cols = [
+            ("hat", "TEXT DEFAULT ''"),
+            ("hair_color", "TEXT DEFAULT '#5a3e28'"),
+            ("hair_light", "INTEGER DEFAULT 45"),
+            ("eye_color", "TEXT DEFAULT '#3c8bd9'"),
+            ("eye_light", "INTEGER DEFAULT 50"),
+            ("last_stats_update", "INTEGER DEFAULT 0"),
+            ("last_feed_ts", "INTEGER DEFAULT 0"),
+            ("last_sleep_ts", "INTEGER DEFAULT 0"),
+            ("last_play_ts", "INTEGER DEFAULT 0"),
+            ("last_walk_ts", "INTEGER DEFAULT 0"),
+            ("last_doctor_ts", "INTEGER DEFAULT 0"),
+        ]
+        for name, definition in cols:
+            try:
+                await db.execute(f"ALTER TABLE children ADD COLUMN {name} {definition}")
+            except Exception:
+                pass
         await db.commit()
 
 async def get_or_create_user(user_id: int, username: str):
@@ -179,7 +218,55 @@ async def log_date(chat_id: int, u1: int, u2: int, place: str, event_text: str, 
 async def get_active_marriage(chat_id: int, user_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "SELECT user_a, user_b FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
+            "SELECT id, user_a, user_b, shared_budget FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
             (chat_id, user_id, user_id)
         )
         return await cur.fetchone()
+
+async def get_or_create_test_child(chat_id: int, user_id: int, partner_id: int = None):
+    now = int(time.time())
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT id, user_a, user_b FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
+            (chat_id, user_id, user_id)
+        )
+        marriage = await cur.fetchone()
+
+        if not marriage:
+            u2 = partner_id if partner_id and partner_id != user_id else user_id
+            cur = await db.execute(
+                "INSERT INTO marriages (chat_id, user_a, user_b, tier, shared_budget, active, created_at) VALUES (?, ?, ?, 100, 0, 1, ?)",
+                (chat_id, user_id, u2, now)
+            )
+            marriage_id = cur.lastrowid
+            await db.commit()
+        else:
+            marriage_id = marriage[0]
+            # если в тестовом браке был solo-режим (оба одинаковые), а теперь появился второй родитель — обновим
+            if marriage[1] == marriage[2] and partner_id and partner_id != user_id:
+                await db.execute(
+                    "UPDATE marriages SET user_a=?, user_b=? WHERE id=?",
+                    (marriage[1], partner_id, marriage_id)
+                )
+                await db.commit()
+
+        cur = await db.execute(
+            "SELECT id FROM children WHERE marriage_id=? AND taken_by_service=0 ORDER BY id DESC LIMIT 1",
+            (marriage_id,)
+        )
+        child = await cur.fetchone()
+        if child:
+            return child[0], marriage_id
+
+        cur = await db.execute(
+            """INSERT INTO children
+               (marriage_id, name, stage, age_days, hunger, energy, happiness, health,
+                skin, hair, clothes, hat, hair_color, hair_light, eye_color, eye_light,
+                last_stats_update, born_at)
+               VALUES (?, 'Малыш', 'infant', 3, 80, 80, 80, 80,
+                       '2', '01', '0', '', '#5a3e28', 45, '#3c8bd9', 50, ?, ?)""",
+            (marriage_id, now, now)
+        )
+        child_id = cur.lastrowid
+        await db.commit()
+        return child_id, marriage_id
