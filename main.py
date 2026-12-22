@@ -9,6 +9,7 @@ import aiosqlite
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.types import (
     Message, Update, CallbackQuery,
@@ -49,6 +50,7 @@ try:
 except Exception as e:
     logging.warning(f"webapp mount skipped: {e}")
 
+BOT_USERNAME = "Racco_Family_bot"
 WEBAPP_BASE_URL = "https://racco-family-bot.onrender.com/webapp"
 
 USER_NAMES = {}
@@ -79,6 +81,32 @@ def new_invite_id() -> int:
     INVITE_SEQ += 1
     return INVITE_SEQ
 
+def child_startapp_link(chat_id: int) -> str:
+    return f"https://t.me/{BOT_USERNAME}?startapp=child_{chat_id}"
+
+async def send_child_button(message: Message, chat_id: int):
+    text = (
+        "👶 Тестовый ребёнок готов! Открой Mini App, чтобы ухаживать, переодевать и покупать вещи.\n"
+        f"<i>Чат: {chat_id}</i>"
+    )
+    url = f"{WEBAPP_BASE_URL}?chat_id={chat_id}"
+    kb_webapp = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="👶 Уход за ребёнком", web_app=WebAppInfo(url=url))
+    ]])
+    try:
+        await message.answer(text, reply_markup=kb_webapp)
+        return
+    except TelegramBadRequest as e:
+        logging.warning(f"web_app button rejected: {e}")
+
+    kb_url = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="👶 Уход за ребёнком", url=child_startapp_link(chat_id))
+    ]])
+    await message.answer(
+        text + "\n\n<i>Если кнопка не открывает приложение — включи Main Mini App в BotFather.</i>",
+        reply_markup=kb_url
+    )
+
 async def resolve_target(message: Message):
     if message.reply_to_message and message.reply_to_message.from_user:
         u = message.reply_to_message.from_user
@@ -101,12 +129,6 @@ async def resolve_target(message: Message):
 
     await message.answer("Ответь на сообщение пользователя или укажи @username.")
     return None, None
-
-def child_webapp_kb(chat_id: int):
-    url = f"{WEBAPP_BASE_URL}?chat_id={chat_id}"
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="👶 Уход за ребёнком", web_app=WebAppInfo(url=url))
-    ]])
 
 # ------------------ Команды бота ------------------
 
@@ -134,21 +156,21 @@ async def cmd_help(message: Message):
 @dp.message(Command("test_child"))
 async def cmd_test_child(message: Message):
     cache_user(message.from_user.first_name, message.from_user.id)
-    await get_or_create_user(message.from_user.id, message.from_user.username)
-    partner_id = None
-    if message.reply_to_message and message.reply_to_message.from_user:
-        partner_id = message.reply_to_message.from_user.id
-        if partner_id == message.from_user.id:
-            partner_id = None
+    try:
+        await get_or_create_user(message.from_user.id, message.from_user.username)
+        partner_id = None
+        if message.reply_to_message and message.reply_to_message.from_user:
+            u = message.reply_to_message.from_user
+            if u.id != message.from_user.id and not u.is_bot:
+                partner_id = u.id
 
-    child_id, marriage_id = await get_or_create_test_child(
-        message.chat.id, message.from_user.id, partner_id
-    )
-    await message.answer(
-        "👶 Тестовый ребёнок готов! Открой Mini App, чтобы ухаживать, переодевать и покупать вещи.\n"
-        f"<i>ID ребёнка: {child_id}</i>",
-        reply_markup=child_webapp_kb(message.chat.id)
-    )
+        child_id, marriage_id = await get_or_create_test_child(
+            message.chat.id, message.from_user.id, partner_id
+        )
+        await send_child_button(message, message.chat.id)
+    except Exception as e:
+        logging.exception("TEST_CHILD_ERROR")
+        await message.answer(f"⚠️ Ошибка создания ребёнка:\n<code>{safe(str(e))}</code>")
 
 @dp.message(Command("profile"))
 async def cmd_profile(message: Message):
@@ -807,15 +829,18 @@ async def api_child_buy(req: BuyReq):
 
 @app.post(WEBHOOK_PATH)
 async def telegram_webhook(request: Request):
-    data = await request.json()
-    update = Update.model_validate(data, context={"bot": bot})
-    await dp.feed_update(bot, update)
+    try:
+        data = await request.json()
+        update = Update.model_validate(data, context={"bot": bot})
+        await dp.feed_update(bot, update)
+    except Exception:
+        logging.exception("WEBHOOK_ERROR")
     return {"ok": True}
 
 @app.on_event("startup")
 async def on_startup():
     await init_db()
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     return {"status": "bot is running"}
