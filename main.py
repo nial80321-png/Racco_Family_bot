@@ -16,7 +16,7 @@ from aiogram.types import (
     WebAppInfo
 )
 from fastapi import FastAPI, Request, Query
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -116,8 +116,7 @@ async def cmd_start(message: Message):
     await get_or_create_user(message.from_user.id, message.from_user.username)
     await message.answer(
         "Привет! Я семейный бот для флуда. 💞\n"
-        "Доступно: /help, /profile, /flirt, /date, /sympathy, /event, /test_child\n"
-        "Свадьбы, дети и Mini App — на следующих этапах."
+        "Доступно: /help, /profile, /flirt, /date, /sympathy, /event, /test_child"
     )
 
 @dp.message(Command("help"))
@@ -513,34 +512,34 @@ async def cmd_event(message: Message):
 
 async def get_parent_and_child(chat_id: int, user_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
         cur = await db.execute(
             "SELECT id, user_a, user_b, shared_budget FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
             (chat_id, user_id, user_id)
         )
         marriage = await cur.fetchone()
         if not marriage:
-            return None, None, None
+            return None, None
         cur = await db.execute(
             "SELECT * FROM children WHERE marriage_id=? AND taken_by_service=0 ORDER BY id DESC LIMIT 1",
-            (marriage[0],)
+            (marriage["id"],)
         )
         child = await cur.fetchone()
-        cur = await db.execute("SELECT name FROM children WHERE marriage_id=?", (marriage[0],))
-        return marriage, child, None
+        return dict(marriage), dict(child) if child else None
 
 async def apply_decay_and_get_child(chat_id: int, user_id: int):
-    marriage, child, _ = await get_parent_and_child(chat_id, user_id)
+    marriage, child = await get_parent_and_child(chat_id, user_id)
     if not child:
         return None, None
 
     now = int(time.time())
-    last_upd = child[26] if len(child) > 26 and child[26] else now
+    last_upd = child["last_stats_update"] or now
     elapsed_h = max(0.0, (now - last_upd) / 3600.0)
 
-    hunger = float(child[6])
-    energy = float(child[7])
-    happiness = float(child[8])  # Досуг
-    health = float(child[9])
+    hunger = float(child["hunger"])
+    energy = float(child["energy"])
+    happiness = float(child["happiness"])
+    health = float(child["health"])
 
     if elapsed_h > 0:
         hunger -= 4.0 * elapsed_h
@@ -559,15 +558,16 @@ async def apply_decay_and_get_child(chat_id: int, user_id: int):
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
                 "UPDATE children SET hunger=?, energy=?, happiness=?, health=?, last_stats_update=? WHERE id=?",
-                (hunger, energy, happiness, health, now, child[0])
+                (hunger, energy, happiness, health, now, child["id"])
             )
             await db.commit()
 
     async with aiosqlite.connect(DB_PATH) as db:
-        cur = await db.execute("SELECT * FROM children WHERE id=?", (child[0],))
-        child = await cur.fetchone()
-        cur = await db.execute("SELECT item_type, item_id FROM child_unlocks WHERE child_id=?", (child[0],))
-        unlocks = await cur.fetchall()
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM children WHERE id=?", (child["id"],))
+        child = dict(await cur.fetchone())
+        cur = await db.execute("SELECT item_type, item_id FROM child_unlocks WHERE child_id=?", (child["id"],))
+        unlocks = [(r["item_type"], r["item_id"]) for r in await cur.fetchall()]
 
     return marriage, (child, unlocks)
 
@@ -580,16 +580,16 @@ async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
     child, unlocks = res
     now = int(time.time())
 
-    cur = await aiosqlite.connect(DB_PATH)
-    # Coins of current user and spouse
-    cur = await cur.execute("SELECT coins FROM users WHERE user_id=?", (user_id,))
-    row_u = await cur.fetchone()
-    coins_user = row_u[0] if row_u else 0
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (user_id,))
+        row_u = await cur.fetchone()
+        coins_user = row_u["coins"] if row_u else 0
 
-    spouse_id = marriage[2] if marriage[1] == user_id else marriage[1]
-    cur = await cur.execute("SELECT coins FROM users WHERE user_id=?", (spouse_id,))
-    row_s = await cur.fetchone()
-    coins_spouse = row_s[0] if row_s else 0
+        spouse_id = marriage["user_b"] if marriage["user_a"] == user_id else marriage["user_a"]
+        cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (spouse_id,))
+        row_s = await cur.fetchone()
+        coins_spouse = row_s["coins"] if row_s else 0
 
     unlocked_clothes = ["0"]
     unlocked_hats = []
@@ -599,38 +599,41 @@ async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
         elif t == "hat":
             unlocked_hats.append(str(i))
 
-    is_sad = (child[6] < 25 or child[7] < 25 or child[8] < 25 or child[9] < 25)
+    is_sad = (
+        child["hunger"] < 25 or child["energy"] < 25 or
+        child["happiness"] < 25 or child["health"] < 25
+    )
 
     return {
         "ok": True,
         "child": {
-            "id": child[0],
-            "name": child[2],
-            "age_days": child[4],
-            "hunger": child[6],
-            "energy": child[7],
-            "happiness": child[8],
-            "health": child[9],
-            "skin": str(child[10]),
-            "hair": str(child[11]),
-            "clothes": str(child[12] or "0"),
-            "hat": str(child[13] or ""),
-            "hair_color": child[14] or "#5a3e28",
-            "hair_light": child[15] if child[15] is not None else 45,
-            "eye_color": child[16] or "#3c8bd9",
-            "eye_light": child[17] if child[17] is not None else 50,
+            "id": child["id"],
+            "name": child["name"],
+            "age_days": child["age_days"],
+            "hunger": child["hunger"],
+            "energy": child["energy"],
+            "happiness": child["happiness"],
+            "health": child["health"],
+            "skin": str(child["skin"]),
+            "hair": str(child["hair"]),
+            "clothes": str(child["clothes"] or "0"),
+            "hat": str(child["hat"] or ""),
+            "hair_color": child["hair_color"] or "#5a3e28",
+            "hair_light": child["hair_light"] if child["hair_light"] is not None else 45,
+            "eye_color": child["eye_color"] or "#3c8bd9",
+            "eye_light": child["eye_light"] if child["eye_light"] is not None else 50,
             "is_sad": is_sad,
             "cooldowns": {
-                "feed": max(0, 10800 - (now - (child[20] or 0))),
-                "sleep": max(0, 10800 - (now - (child[21] or 0))),
-                "play": max(0, 3600 - (now - (child[22] or 0))),
-                "walk": max(0, 7200 - (now - (child[23] or 0))),
-                "doctor": max(0, 21600 - (now - (child[24] or 0))),
+                "feed": max(0, 10800 - (now - (child["last_feed_ts"] or 0))),
+                "sleep": max(0, 10800 - (now - (child["last_sleep_ts"] or 0))),
+                "play": max(0, 3600 - (now - (child["last_play_ts"] or 0))),
+                "walk": max(0, 7200 - (now - (child["last_walk_ts"] or 0))),
+                "doctor": max(0, 21600 - (now - (child["last_doctor_ts"] or 0))),
             }
         },
         "coins_user": coins_user,
         "coins_spouse": coins_spouse,
-        "shared_budget": bool(marriage[3]),
+        "shared_budget": bool(marriage["shared_budget"]),
         "unlocked_clothes": unlocked_clothes,
         "unlocked_hats": unlocked_hats,
     }
@@ -638,20 +641,21 @@ async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
 async def deduct_family_coins(chat_id: int, user_id: int, amount: int) -> bool:
     if amount <= 0:
         return True
-    marriage, _, _ = await get_parent_and_child(chat_id, user_id)
+    marriage, _ = await get_parent_and_child(chat_id, user_id)
     async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
         cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (user_id,))
         row = await cur.fetchone()
-        if row and row[0] >= amount:
+        if row and row["coins"] >= amount:
             await db.execute("UPDATE users SET coins=coins-? WHERE user_id=?", (amount, user_id))
             await db.commit()
             return True
 
-        if marriage and marriage[3] == 1:
-            spouse_id = marriage[2] if marriage[1] == user_id else marriage[1]
+        if marriage and marriage["shared_budget"] == 1:
+            spouse_id = marriage["user_b"] if marriage["user_a"] == user_id else marriage["user_a"]
             cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (spouse_id,))
             row_s = await cur.fetchone()
-            if row_s and row_s[0] >= amount:
+            if row_s and row_s["coins"] >= amount:
                 await db.execute("UPDATE users SET coins=coins-? WHERE user_id=?", (amount, spouse_id))
                 await db.commit()
                 return True
@@ -673,43 +677,43 @@ async def api_child_care(req: CareReq):
     action = req.action
 
     if action == "feed":
-        if now - (child[20] or 0) < 10800:
+        if now - (child["last_feed_ts"] or 0) < 10800:
             return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
         if not await deduct_family_coins(req.chat_id, req.user_id, 30):
             return JSONResponse({"ok": False, "error": "no_coins"}, status_code=400)
-        new_hunger = min(100, child[6] + 55)
+        new_hunger = min(100, child["hunger"] + 55)
         async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute("UPDATE children SET hunger=?, last_feed_ts=? WHERE id=?", (new_hunger, now, child[0]))
+            await db.execute("UPDATE children SET hunger=?, last_feed_ts=? WHERE id=?", (new_hunger, now, child["id"]))
             await db.commit()
     elif action == "sleep":
-        if now - (child[21] or 0) < 10800:
+        if now - (child["last_sleep_ts"] or 0) < 10800:
             return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
-        new_energy = min(100, child[7] + 60)
+        new_energy = min(100, child["energy"] + 60)
         async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute("UPDATE children SET energy=?, last_sleep_ts=? WHERE id=?", (new_energy, now, child[0]))
+            await db.execute("UPDATE children SET energy=?, last_sleep_ts=? WHERE id=?", (new_energy, now, child["id"]))
             await db.commit()
     elif action == "play":
-        if now - (child[22] or 0) < 3600:
+        if now - (child["last_play_ts"] or 0) < 3600:
             return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
-        new_happy = min(100, child[8] + 20)
+        new_happy = min(100, child["happiness"] + 20)
         async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute("UPDATE children SET happiness=?, last_play_ts=? WHERE id=?", (new_happy, now, child[0]))
+            await db.execute("UPDATE children SET happiness=?, last_play_ts=? WHERE id=?", (new_happy, now, child["id"]))
             await db.commit()
     elif action == "walk":
-        if now - (child[23] or 0) < 7200:
+        if now - (child["last_walk_ts"] or 0) < 7200:
             return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
-        new_health = min(100, child[9] + 15)
+        new_health = min(100, child["health"] + 15)
         async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute("UPDATE children SET health=?, last_walk_ts=? WHERE id=?", (new_health, now, child[0]))
+            await db.execute("UPDATE children SET health=?, last_walk_ts=? WHERE id=?", (new_health, now, child["id"]))
             await db.commit()
     elif action == "doctor":
-        if now - (child[24] or 0) < 21600:
+        if now - (child["last_doctor_ts"] or 0) < 21600:
             return JSONResponse({"ok": False, "error": "cooldown"}, status_code=400)
         if not await deduct_family_coins(req.chat_id, req.user_id, 120):
             return JSONResponse({"ok": False, "error": "no_coins"}, status_code=400)
-        new_health = min(100, child[9] + 40)
+        new_health = min(100, child["health"] + 40)
         async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute("UPDATE children SET health=?, last_doctor_ts=? WHERE id=?", (new_health, now, child[0]))
+            await db.execute("UPDATE children SET health=?, last_doctor_ts=? WHERE id=?", (new_health, now, child["id"]))
             await db.commit()
     else:
         return JSONResponse({"ok": False, "error": "unknown_action"}, status_code=400)
@@ -755,7 +759,7 @@ async def api_child_customize(req: CustomizeReq):
             """UPDATE children SET skin=?, hair=?, clothes=?, hat=?,
                hair_color=?, hair_light=?, eye_color=?, eye_light=? WHERE id=?""",
             (skin, str(req.hair), str(req.clothes), str(req.hat),
-             req.hair_color, int(req.hair_light), req.eye_color, int(req.eye_light), child[0])
+             req.hair_color, int(req.hair_light), req.eye_color, int(req.eye_light), child["id"])
         )
         await db.commit()
 
@@ -764,7 +768,7 @@ async def api_child_customize(req: CustomizeReq):
 class BuyReq(BaseModel):
     chat_id: int
     user_id: int
-    item_type: str  # clothes | hat
+    item_type: str
     item_id: str
 
 @app.post("/api/child/buy")
@@ -793,7 +797,7 @@ async def api_child_buy(req: BuyReq):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             "INSERT OR IGNORE INTO child_unlocks (child_id, item_type, item_id, bought_by, created_at) VALUES (?, ?, ?, ?, ?)",
-            (child[0], item_type, item_id, req.user_id, int(time.time()))
+            (child["id"], item_type, item_id, req.user_id, int(time.time()))
         )
         await db.commit()
 
