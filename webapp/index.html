@@ -248,8 +248,12 @@
   tg.expand();
 
   const qs = new URLSearchParams(location.search);
-  const chatId = Number(qs.get("chat_id") || tg.initDataUnsafe?.start_param || 0);
-  const userId = Number(qs.get("user_id") || tg.initDataUnsafe?.user?.id || 0);
+let chatId = Number(qs.get("chat_id") || 0);
+const startParam = tg.initDataUnsafe?.start_param || "";
+if (!chatId && startParam.startsWith("child_")) {
+  chatId = Number(startParam.slice(6));
+}
+const userId = Number(qs.get("user_id") || tg.initDataUnsafe?.user?.id || 0);
 
   const BASE = '/assets/infant/0-6/';
   const BODIES_HAPPY = ['body1_happy.png', 'body2_happy.png', 'body3_happy.png', 'body4_happy.png'];
