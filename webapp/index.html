@@ -10,8 +10,8 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
-    background: radial-gradient(circle at 50% 30%, #1d2430 0%, #11151e 100%);
-    color: #f2f4f8; overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #fbf4ea 0%, #e9dac7 100%);
+    color: #5a4636; overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     user-select: none;
   }
@@ -46,20 +46,20 @@
   .stage.blinking .eye-part:not(.layer-off) { transform: scaleY(0.04); opacity: 0; }
   .stage.blinking .l-closed:not(.layer-off) { opacity: 1; }
 
-  /* Верхняя панель шкал с тёмной подложкой */
+  /* Верхняя панель шкал — тёплая кремовая */
   .rings-bar {
     position: absolute;
     top: calc(8px + env(safe-area-inset-top));
     left: 8px; right: 8px;
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
     z-index: 20; pointer-events: auto;
-    background: rgba(15, 20, 28, 0.78);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(255, 250, 242, 0.86);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: 8px 6px 6px;
     border-radius: 18px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(214, 190, 160, 0.7);
+    box-shadow: 0 6px 18px rgba(120, 90, 60, 0.16);
   }
   .ring-item {
     position: relative; display: flex; flex-direction: column; align-items: center;
@@ -69,61 +69,62 @@
     position: relative; width: 58px; height: 58px;
     display: flex; align-items: center; justify-content: center;
     border-radius: 50%;
-    background: rgba(12, 16, 24, 0.75);
+    background: rgba(255, 250, 242, 0.85);
   }
   .ring-svg { transform: rotate(-90deg); width: 58px; height: 58px; }
-  .ring-bg { fill: none; stroke: #3a4558; stroke-width: 6; }
+  .ring-bg { fill: none; stroke: #e6d8c5; stroke-width: 6; }
   .ring-fg { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .3s; }
-  .ring-inner { position: absolute; inset: 0; width: 58px; height: 58px; }
   .ring-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .ring-center svg { width: 22px; height: 22px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+  .ring-center svg { width: 22px; height: 22px; display: block; filter: drop-shadow(0 1px 1px rgba(120,90,60,.25)); }
   .ring-popup {
     position: absolute; top: -14px; left: 50%; transform: translate(-50%, 6px);
-    background: rgba(15,20,28,.96); color: #fff; font-size: 11px; font-weight: 700;
-    padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22);
+    background: rgba(90, 70, 52, 0.95); color: #fffaf2; font-size: 11px; font-weight: 700;
+    padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
     opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 30;
   }
   .ring-wrap.show-val .ring-popup { opacity: 1; transform: translate(-50%, 0); }
   .ring-item.low .ring-wrap { animation: pulse 1s infinite; }
-  .ring-item.low .ring-popup { color: #ff7b7b; border-color: rgba(255,92,92,.5); }
+  .ring-item.low .ring-popup { color: #ffd2d2; border-color: rgba(255,92,92,.6); }
   .ring-label {
-    font-size: 10px;
-    color: #e5ebf5;
+    font-size: 10.5px;
+    color: #6b5440;
     margin-top: 3px;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    font-weight: 600;
   }
   @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
 
-  /* Панель ухода снизу */
+  /* Нижняя панель — тёплый крем */
   .bottom-panel {
-    width: 100%; background: rgba(24, 29, 39, 0.96);
+    width: 100%; background: rgba(250, 242, 230, 0.96);
     padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 8px;
-    z-index: 25; border-top: 1px solid #2c3545;
+    z-index: 25; border-top: 1px solid #dfceb8;
+    box-shadow: 0 -6px 18px rgba(120, 90, 60, 0.10);
   }
   .coins-row {
     display: flex; justify-content: space-between; align-items: center;
-    font-size: 12px; color: #98a2b3; padding: 0 4px;
+    font-size: 12px; color: #7c6652; padding: 0 4px;
   }
-  .coins-row b { color: #fff; }
+  .coins-row b { color: #4a3728; }
   .care-row {
     display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
   }
   .care-btn {
-    background: #2b3445; border: 1px solid #3b475c; border-radius: 12px;
+    background: #fffaf2; border: 1px solid #e3d3be; border-radius: 12px;
     padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px;
-    color: #e2e8f0; font-size: 10px; cursor: pointer; position: relative;
+    color: #5b4636; font-size: 10px; cursor: pointer; position: relative;
+    box-shadow: 0 2px 0 rgba(190, 165, 135, 0.35);
   }
-  .care-btn:active { transform: scale(.96); }
+  .care-btn:active { transform: translateY(1px); box-shadow: none; }
   .care-btn svg { width: 22px; height: 22px; fill: currentColor; }
-  .care-btn.disabled { opacity: .45; }
+  .care-btn.disabled { opacity: .5; }
   .care-btn .cd {
-    position: absolute; top: -5px; right: -3px; background: #141922;
-    border: 1px solid #3b475c; border-radius: 999px; font-size: 8px; padding: 1px 4px; color: #ffb020;
+    position: absolute; top: -5px; right: -3px; background: #fff3df;
+    border: 1px solid #e0c39b; border-radius: 999px; font-size: 8px; padding: 1px 4px; color: #b56b16;
   }
-  .care-btn .price { font-size: 9px; color: #98a2b3; }
+  .care-btn .price { font-size: 9px; color: #9a7f65; }
 
-  /* Гардероб-режим */
+  /* Гардероб */
   .wardrobe-ui {
     position: absolute; inset: 0; z-index: 40; pointer-events: none;
   }
@@ -131,73 +132,77 @@
   .w-arrow {
     position: absolute; top: 50%; transform: translateY(-50%);
     width: 54px; height: 78px; border-radius: 16px;
-    background: rgba(24,29,39,.82); border: 1px solid rgba(255,255,255,.18);
-    color: #fff; font-size: 28px; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 250, 242, 0.86); border: 1px solid #d9c6ae;
+    color: #5b4636; font-size: 28px; display: flex; align-items: center; justify-content: center;
     pointer-events: auto; cursor: pointer; z-index: 45;
+    box-shadow: 0 4px 12px rgba(120, 90, 60, 0.18);
   }
-  .w-arrow:active { background: rgba(24,29,39,1); transform: translateY(-50%) scale(.95); }
+  .w-arrow:active { background: rgba(255, 250, 242, 1); transform: translateY(-50%) scale(.95); }
   .w-arrow.hidden { display: none; }
   .w-left { left: 8px; }
   .w-right { right: 8px; }
 
   .w-categories {
     position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
-    display: flex; gap: 6px; background: rgba(20,25,34,.92);
-    padding: 6px; border-radius: 999px; border: 1px solid #303a4d;
+    display: flex; gap: 6px; background: rgba(255, 250, 242, 0.95);
+    padding: 6px; border-radius: 999px; border: 1px solid #decbb4;
     pointer-events: auto; z-index: 46; transition: bottom .15s ease;
+    box-shadow: 0 4px 14px rgba(120, 90, 60, 0.16);
   }
   .w-categories.raised { bottom: 148px; }
   .w-cat-btn {
     width: 38px; height: 38px; border-radius: 50%; border: none;
-    background: transparent; color: #98a2b3; font-size: 18px;
+    background: transparent; color: #8a7560; font-size: 18px;
     display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
-  .w-cat-btn.active { background: #3a2b3d; color: #fff; box-shadow: inset 0 0 0 1.5px #ff66cc; }
+  .w-cat-btn.active { background: #ffe4c9; color: #5b4636; box-shadow: inset 0 0 0 1.5px #e3a878; }
 
   .w-color-panel {
     position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
     width: min(92%, 360px);
-    background: rgba(20,25,34,.95); border: 1px solid #3a465c;
+    background: rgba(255, 250, 242, 0.96); border: 1px solid #dfceb8;
     border-radius: 16px; padding: 10px 12px;
     display: flex; flex-direction: column; gap: 8px;
     pointer-events: auto; z-index: 47;
+    box-shadow: 0 6px 18px rgba(120, 90, 60, 0.18);
   }
   .w-color-panel.hidden { display: none; }
   .w-color-row {
-    display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1;
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5b4636;
   }
-  .w-color-row span { width: 62px; flex-shrink: 0; color: #98a2b3; }
-  .w-color-row input[type="range"] { flex: 1; accent-color: #ff66cc; min-width: 0; }
+  .w-color-row span { width: 62px; flex-shrink: 0; color: #8a7560; }
+  .w-color-row input[type="range"] { flex: 1; accent-color: #e3955f; min-width: 0; }
   .w-pick { width: 48px; height: 32px; border: none; background: transparent; padding: 0; cursor: pointer; }
 
   .w-check {
     position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
     width: 64px; height: 64px; border-radius: 50%;
-    background: #4cd964; color: #0d2a12; border: none; font-size: 28px; font-weight: 800;
+    background: #8fd89a; color: #1d4a25; border: 2px solid #6cc27a; font-size: 28px; font-weight: 800;
     display: flex; align-items: center; justify-content: center; cursor: pointer;
-    pointer-events: auto; z-index: 50; box-shadow: 0 4px 16px rgba(76,217,100,.4);
+    pointer-events: auto; z-index: 50; box-shadow: 0 4px 16px rgba(100, 170, 110, 0.35);
   }
   .w-check:active { transform: translateX(-50%) scale(.94); }
 
   .w-price-tag {
     position: absolute; top: 86px; left: 50%; transform: translateX(-50%);
-    background: rgba(20,25,34,.94); border: 1px solid #4a5568; color: #ffd86b;
+    background: rgba(255, 247, 232, 0.97); border: 1px solid #e0b878; color: #a65e12;
     padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
     pointer-events: none; z-index: 48;
+    box-shadow: 0 3px 10px rgba(120, 90, 60, 0.15);
   }
   .w-price-tag.hidden { display: none; }
 
   .toast {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.95);
-    background: rgba(15,20,28,.96); color: #fff; padding: 12px 18px; border-radius: 14px;
+    background: rgba(92, 70, 52, 0.95); color: #fffaf2; padding: 12px 18px; border-radius: 14px;
     font-size: 14px; font-weight: 600; z-index: 100; opacity: 0; pointer-events: none;
-    transition: opacity .18s, transform .18s; text-align: center; border: 1px solid #3a465c;
+    transition: opacity .18s, transform .18s; text-align: center; border: 1px solid #c9b59c;
     max-width: 85%; line-height: 1.35;
   }
   .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   .loading {
-    position: fixed; inset: 0; background: #161b24; display: flex; align-items: center;
-    justify-content: center; z-index: 200; font-size: 15px; color: #98a2b3; text-align: center;
+    position: fixed; inset: 0; background: #f6ede0; display: flex; align-items: center;
+    justify-content: center; z-index: 200; font-size: 15px; color: #6b5542; text-align: center;
     padding: 20px;
   }
 </style>
@@ -222,14 +227,12 @@
       <img class="l-hat" id="layerHat" alt="" style="display:none;">
     </div>
 
-    <!-- UI гардероба -->
     <div class="wardrobe-ui hidden" id="wardrobeUi">
       <div class="w-price-tag hidden" id="wPriceTag">10 🪙</div>
 
       <button class="w-arrow w-left" id="wPrev">◀</button>
       <button class="w-arrow w-right" id="wNext">▶</button>
 
-      <!-- Панель цвета (ползунки + палитра) -->
       <div class="w-color-panel hidden" id="wColorPanel">
         <div class="w-color-row">
           <span>Оттенок</span>
@@ -449,7 +452,7 @@
         <div class="ring-wrap" id="wrap-${meta.key}">
           <div class="ring-popup" id="popup-${meta.key}">${val}%</div>
           <svg class="ring-svg" viewBox="0 0 56 56">
-            <circle cx="28" cy="28" r="21" fill="#121822"></circle>
+            <circle cx="28" cy="28" r="21" fill="#fffaf2"></circle>
             <circle class="ring-bg" cx="28" cy="28" r="${R}"></circle>
             <circle class="ring-fg" cx="28" cy="28" r="${R}" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"></circle>
           </svg>
