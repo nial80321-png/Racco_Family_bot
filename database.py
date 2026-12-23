@@ -32,10 +32,43 @@ CREATE TABLE IF NOT EXISTS marriages (
     user_b INTEGER NOT NULL,
     tier INTEGER DEFAULT 100,
     shared_budget INTEGER DEFAULT 0,
+    budget_chosen INTEGER DEFAULT 1,
+    shared_coins INTEGER DEFAULT 0,
     active INTEGER DEFAULT 1,
     reward_300_claimed INTEGER DEFAULT 0,
     divorce_cooldown_until INTEGER DEFAULT 0,
+    last_conceive_attempt INTEGER DEFAULT 0,
+    last_birth_ts INTEGER DEFAULT 0,
     created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS budget_votes (
+    marriage_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    choice TEXT NOT NULL,
+    PRIMARY KEY (marriage_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS divorce_cooldowns (
+    chat_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    until_ts INTEGER NOT NULL,
+    PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS pregnancies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    marriage_id INTEGER NOT NULL,
+    chat_id INTEGER NOT NULL,
+    conceived_at INTEGER NOT NULL,
+    due_at INTEGER NOT NULL,
+    known INTEGER DEFAULT 0,
+    test_at INTEGER DEFAULT 0,
+    twins INTEGER DEFAULT 0,
+    gender TEXT DEFAULT '',
+    last_course_ts INTEGER DEFAULT 0,
+    courses_done INTEGER DEFAULT 0,
+    born INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS children (
@@ -91,23 +124,27 @@ CREATE TABLE IF NOT EXISTS dates_log (
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
         await db.executescript(SCHEMA)
-        # Мягкая миграция, если старая таблица children уже была создана без новых полей
-        cols = [
-            ("hat", "TEXT DEFAULT ''"),
-            ("hair_color", "TEXT DEFAULT '#5a3e28'"),
-            ("hair_light", "INTEGER DEFAULT 45"),
-            ("eye_color", "TEXT DEFAULT '#3c8bd9'"),
-            ("eye_light", "INTEGER DEFAULT 50"),
-            ("last_stats_update", "INTEGER DEFAULT 0"),
-            ("last_feed_ts", "INTEGER DEFAULT 0"),
-            ("last_sleep_ts", "INTEGER DEFAULT 0"),
-            ("last_play_ts", "INTEGER DEFAULT 0"),
-            ("last_walk_ts", "INTEGER DEFAULT 0"),
-            ("last_doctor_ts", "INTEGER DEFAULT 0"),
+        # Мягкие миграции, если таблицы уже были созданы ранее
+        alters = [
+            ("marriages", "shared_coins", "INTEGER DEFAULT 0"),
+            ("marriages", "budget_chosen", "INTEGER DEFAULT 1"),
+            ("marriages", "last_conceive_attempt", "INTEGER DEFAULT 0"),
+            ("marriages", "last_birth_ts", "INTEGER DEFAULT 0"),
+            ("children", "hat", "TEXT DEFAULT ''"),
+            ("children", "hair_color", "TEXT DEFAULT '#5a3e28'"),
+            ("children", "hair_light", "INTEGER DEFAULT 45"),
+            ("children", "eye_color", "TEXT DEFAULT '#3c8bd9'"),
+            ("children", "eye_light", "INTEGER DEFAULT 50"),
+            ("children", "last_stats_update", "INTEGER DEFAULT 0"),
+            ("children", "last_feed_ts", "INTEGER DEFAULT 0"),
+            ("children", "last_sleep_ts", "INTEGER DEFAULT 0"),
+            ("children", "last_play_ts", "INTEGER DEFAULT 0"),
+            ("children", "last_walk_ts", "INTEGER DEFAULT 0"),
+            ("children", "last_doctor_ts", "INTEGER DEFAULT 0"),
         ]
-        for name, definition in cols:
+        for table, col, definition in alters:
             try:
-                await db.execute(f"ALTER TABLE children ADD COLUMN {name} {definition}")
+                await db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
             except Exception:
                 pass
         await db.commit()
@@ -218,12 +255,13 @@ async def log_date(chat_id: int, u1: int, u2: int, place: str, event_text: str, 
 async def get_active_marriage(chat_id: int, user_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "SELECT id, user_a, user_b, shared_budget FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
+            "SELECT id, user_a, user_b, shared_budget, shared_coins FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
             (chat_id, user_id, user_id)
         )
         return await cur.fetchone()
 
 async def get_or_create_test_child(chat_id: int, user_id: int, partner_id: int = None):
+    """Оставлено для совместимости со старыми вызовами"""
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
@@ -231,25 +269,22 @@ async def get_or_create_test_child(chat_id: int, user_id: int, partner_id: int =
             (chat_id, user_id, user_id)
         )
         marriage = await cur.fetchone()
-
         if not marriage:
             u2 = partner_id if partner_id and partner_id != user_id else user_id
             cur = await db.execute(
-                "INSERT INTO marriages (chat_id, user_a, user_b, tier, shared_budget, active, created_at) VALUES (?, ?, ?, 100, 0, 1, ?)",
+                "INSERT INTO marriages (chat_id, user_a, user_b, tier, shared_budget, budget_chosen, active, created_at) VALUES (?, ?, ?, 100, 0, 1, 1, ?)",
                 (chat_id, user_id, u2, now)
             )
             marriage_id = cur.lastrowid
             await db.commit()
         else:
             marriage_id = marriage[0]
-            # если в тестовом браке был solo-режим (оба одинаковые), а теперь появился второй родитель — обновим
             if marriage[1] == marriage[2] and partner_id and partner_id != user_id:
                 await db.execute(
                     "UPDATE marriages SET user_a=?, user_b=? WHERE id=?",
                     (marriage[1], partner_id, marriage_id)
                 )
                 await db.commit()
-
         cur = await db.execute(
             "SELECT id FROM children WHERE marriage_id=? AND taken_by_service=0 ORDER BY id DESC LIMIT 1",
             (marriage_id,)
@@ -257,7 +292,6 @@ async def get_or_create_test_child(chat_id: int, user_id: int, partner_id: int =
         child = await cur.fetchone()
         if child:
             return child[0], marriage_id
-
         cur = await db.execute(
             """INSERT INTO children
                (marriage_id, name, stage, age_days, hunger, energy, happiness, health,
