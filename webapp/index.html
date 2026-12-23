@@ -46,39 +46,39 @@
   .stage.blinking .eye-part:not(.layer-off) { transform: scaleY(0.04); opacity: 0; }
   .stage.blinking .l-closed:not(.layer-off) { opacity: 1; }
 
-  /* Верхняя панель шкал — тёплая кремовая */
+  /* Верхняя панель шкал — компактная и кремовая */
   .rings-bar {
     position: absolute;
-    top: calc(8px + env(safe-area-inset-top));
-    left: 8px; right: 8px;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    top: calc(4px + env(safe-area-inset-top));
+    left: 10px; right: 10px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
     z-index: 20; pointer-events: auto;
-    background: rgba(255, 250, 242, 0.86);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    padding: 8px 6px 6px;
-    border-radius: 18px;
-    border: 1px solid rgba(214, 190, 160, 0.7);
-    box-shadow: 0 6px 18px rgba(120, 90, 60, 0.16);
+    background: rgba(255, 250, 242, 0.82);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 4px 6px 4px;
+    border-radius: 14px;
+    border: 1px solid rgba(214, 190, 160, 0.65);
+    box-shadow: 0 3px 10px rgba(120, 90, 60, 0.14);
   }
   .ring-item {
     position: relative; display: flex; flex-direction: column; align-items: center;
     cursor: pointer;
   }
   .ring-wrap {
-    position: relative; width: 58px; height: 58px;
+    position: relative; width: 46px; height: 46px;
     display: flex; align-items: center; justify-content: center;
     border-radius: 50%;
-    background: rgba(255, 250, 242, 0.85);
+    background: rgba(255, 250, 242, 0.9);
   }
-  .ring-svg { transform: rotate(-90deg); width: 58px; height: 58px; }
-  .ring-bg { fill: none; stroke: #e6d8c5; stroke-width: 6; }
-  .ring-fg { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .3s; }
+  .ring-svg { transform: rotate(-90deg); width: 46px; height: 46px; }
+  .ring-bg { fill: none; stroke: #e6d8c5; stroke-width: 5; }
+  .ring-fg { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .3s; }
   .ring-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .ring-center svg { width: 22px; height: 22px; display: block; filter: drop-shadow(0 1px 1px rgba(120,90,60,.25)); }
+  .ring-center svg { width: 18px; height: 18px; display: block; filter: drop-shadow(0 1px 1px rgba(120,90,60,.22)); }
   .ring-popup {
     position: absolute; top: -14px; left: 50%; transform: translate(-50%, 6px);
-    background: rgba(90, 70, 52, 0.95); color: #fffaf2; font-size: 11px; font-weight: 700;
+    background: rgba(90, 70, 52, 0.95); color: #fffaf2; font-size: 10px; font-weight: 700;
     padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
     opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 30;
   }
@@ -86,9 +86,9 @@
   .ring-item.low .ring-wrap { animation: pulse 1s infinite; }
   .ring-item.low .ring-popup { color: #ffd2d2; border-color: rgba(255,92,92,.6); }
   .ring-label {
-    font-size: 10.5px;
+    font-size: 9px;
     color: #6b5440;
-    margin-top: 3px;
+    margin-top: 1px;
     font-weight: 600;
   }
   @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
@@ -96,8 +96,8 @@
   /* Нижняя панель — тёплый крем */
   .bottom-panel {
     width: 100%; background: rgba(250, 242, 230, 0.96);
-    padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 8px;
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 6px;
     z-index: 25; border-top: 1px solid #dfceb8;
     box-shadow: 0 -6px 18px rgba(120, 90, 60, 0.10);
   }
@@ -107,22 +107,23 @@
   }
   .coins-row b { color: #4a3728; }
   .care-row {
-    display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
   }
   .care-btn {
     background: #fffaf2; border: 1px solid #e3d3be; border-radius: 12px;
-    padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px;
-    color: #5b4636; font-size: 10px; cursor: pointer; position: relative;
+    padding: 7px 1px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    color: #5b4636; font-size: 9.5px; cursor: pointer; position: relative;
     box-shadow: 0 2px 0 rgba(190, 165, 135, 0.35);
+    text-align: center; line-height: 1.1;
   }
   .care-btn:active { transform: translateY(1px); box-shadow: none; }
-  .care-btn svg { width: 22px; height: 22px; fill: currentColor; }
+  .care-btn svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
   .care-btn.disabled { opacity: .5; }
   .care-btn .cd {
     position: absolute; top: -5px; right: -3px; background: #fff3df;
     border: 1px solid #e0c39b; border-radius: 999px; font-size: 8px; padding: 1px 4px; color: #b56b16;
   }
-  .care-btn .price { font-size: 9px; color: #9a7f65; }
+  .care-btn .price { font-size: 8.5px; color: #9a7f65; }
 
   /* Гардероб */
   .wardrobe-ui {
@@ -149,7 +150,7 @@
     pointer-events: auto; z-index: 46; transition: bottom .15s ease;
     box-shadow: 0 4px 14px rgba(120, 90, 60, 0.16);
   }
-  .w-categories.raised { bottom: 148px; }
+  .w-categories.raised { bottom: 178px; }
   .w-cat-btn {
     width: 38px; height: 38px; border-radius: 50%; border: none;
     background: transparent; color: #8a7560; font-size: 18px;
@@ -157,12 +158,13 @@
   }
   .w-cat-btn.active { background: #ffe4c9; color: #5b4636; box-shadow: inset 0 0 0 1.5px #e3a878; }
 
+  /* Панель ползунков цвета */
   .w-color-panel {
     position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
     width: min(92%, 360px);
-    background: rgba(255, 250, 242, 0.96); border: 1px solid #dfceb8;
+    background: rgba(255, 250, 242, 0.97); border: 1px solid #dfceb8;
     border-radius: 16px; padding: 10px 12px;
-    display: flex; flex-direction: column; gap: 8px;
+    display: flex; flex-direction: column; gap: 7px;
     pointer-events: auto; z-index: 47;
     box-shadow: 0 6px 18px rgba(120, 90, 60, 0.18);
   }
@@ -174,6 +176,23 @@
   .w-color-row input[type="range"] { flex: 1; accent-color: #e3955f; min-width: 0; }
   .w-pick { width: 48px; height: 32px; border: none; background: transparent; padding: 0; cursor: pointer; }
 
+  .w-color-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 2px;
+  }
+  .w-color-done {
+    background: #ffe4c9;
+    border: 1px solid #dfb087;
+    color: #5b4636;
+    border-radius: 10px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .w-color-done:active { transform: scale(.96); }
+
   .w-check {
     position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
     width: 64px; height: 64px; border-radius: 50%;
@@ -184,9 +203,9 @@
   .w-check:active { transform: translateX(-50%) scale(.94); }
 
   .w-price-tag {
-    position: absolute; top: 86px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
     background: rgba(255, 247, 232, 0.97); border: 1px solid #e0b878; color: #a65e12;
-    padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
     pointer-events: none; z-index: 48;
     box-shadow: 0 3px 10px rgba(120, 90, 60, 0.15);
   }
@@ -246,6 +265,9 @@
           <span>Палитра</span>
           <input type="color" id="wColorPick" value="#5a3e28" class="w-pick">
         </div>
+        <div class="w-color-actions">
+          <button class="w-color-done" id="wColorDone">✓ Готово</button>
+        </div>
       </div>
 
       <div class="w-categories" id="wCategories">
@@ -267,33 +289,58 @@
       <span id="budgetInfo">Бюджет раздельный</span>
     </div>
     <div class="care-row">
+      <!-- Покормить: бутылочка -->
       <button class="care-btn" data-action="feed">
-        <svg viewBox="0 0 24 24"><path d="M18 2a1 1 0 0 1 1 1v4a4 4 0 0 1-3 3.87V20a1 1 0 0 1-2 0v-9.13A4 4 0 0 1 11 7V3a1 1 0 1 1 2 0v4a2 2 0 0 0 1 1.73V3a1 1 0 1 1 2 0v5.73A2 2 0 0 0 17 7V3a1 1 0 0 1 1-1zM6 2a1 1 0 0 1 1 1v5a3 3 0 0 1-2 2.83V20a1 1 0 0 1-2 0V10.83A3 3 0 0 1 1 8V3a1 1 0 0 1 2 0v4a1 1 0 0 0 1 1V3a1 1 0 0 1 2 0z"/></svg>
-        <span>Корм</span><span class="price">30🪙</span>
+        <svg viewBox="0 0 24 24">
+          <path d="M10 2h4a1 1 0 0 1 1 1v1.2c.6.3 1 .9 1 1.6V7h1a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3V9a2 2 0 0 1 2-2h1V5.8c0-.7.4-1.3 1-1.6V3a1 1 0 0 1-1-1zM11 4v1h2V4h-2zm-1 5v10a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V9h-6zm1 2h4v1h-4v-1zm0 2.5h4v1h-4v-1zm0 2.5h4v1h-4v-1z"/>
+        </svg>
+        <span>Покормить</span>
+        <span class="price">30🪙</span>
         <span class="cd" id="cd-feed" style="display:none;"></span>
       </button>
+
+      <!-- Сон: полумесяц -->
       <button class="care-btn" data-action="sleep">
-        <svg viewBox="0 0 24 24"><path d="M7 12h11a2 2 0 0 1 2 2v5h1a1 1 0 0 1 0 2H3a1 1 0 0 1 0-2h1v-5a2 2 0 0 1 2-2h1zm11 2H7v5h11v-5zM5 4a1 1 0 0 1 1 1v4h12V5a1 1 0 0 1 2 0v5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a1 1 0 0 1 1-1z"/></svg>
+        <svg viewBox="0 0 24 24">
+          <path d="M13.2 2.1a1 1 0 0 0-1.2 1.2A8 8 0 1 1 20.7 12a1 1 0 0 0 1.2 1.2A10 10 0 1 0 13.2 2.1z"/>
+        </svg>
         <span>Сон</span>
         <span class="cd" id="cd-sleep" style="display:none;"></span>
       </button>
+
+      <!-- Поиграть: мячик -->
       <button class="care-btn" data-action="play">
-        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1-8.5 15.2A1 1 0 0 1 5 15.8 10 10 0 0 0 12 2zm-3.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-1 6.5a4 4 0 0 1-5 0 1 1 0 1 0-1.3 1.5 6 6 0 0 0 7.6 0 1 1 0 0 0-1.3-1.5z"/></svg>
-        <span>Игра</span>
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2c1.1 0 2.2.3 3.1.8L12 8.2 8.9 4.8C9.8 4.3 10.9 4 12 4zM6.4 6.4l3.2 1.6-1.6 3.2-3.2-1.6c.3-1.2.9-2.3 1.6-3.2zm11.2 0c.8.9 1.3 2 1.6 3.2l-3.2 1.6-1.6-3.2 3.2-1.6zM12 10.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8zM4.3 11.9c0-.7.1-1.3.3-1.9l3.2 1.6-1.6 3.2c-.9-.9-1.6-1.9-1.9-2.9zm15.4 0c-.3 1-.9 2-1.9 2.9l-1.6-3.2 3.2-1.6c.2.6.3 1.2.3 1.9zM8.6 16.4l1.6-3.2 3.2 1.6-1.6 3.2c-1.1-.3-2.2-.8-3.2-1.6zm6.8 0c-1 .8-2.1 1.3-3.2 1.6l-1.6-3.2 3.2-1.6 1.6 3.2z"/>
+        </svg>
+        <span>Поиграть</span>
         <span class="cd" id="cd-play" style="display:none;"></span>
       </button>
+
+      <!-- Прогулка: дерево -->
       <button class="care-btn" data-action="walk">
-        <svg viewBox="0 0 24 24"><path d="M13 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-3.5 5.5 2-1.5 2.5 2.5 2.5-1.5 1 1.7-3.5 2.3-2-2-1.5 4.5 3 3V21a1 1 0 0 1-2 0v-1.5l-3.5-3.5 1-5-2 1.5V15a1 1 0 0 1-2 0v-3.5l3.5-2.5z"/></svg>
-        <span>Гулять</span>
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2.5l4.8 5.7h-2.8l3.8 4.8h-3.8l2.6 3.5h-4.6v4a1 1 0 0 1-2 0v-4H5.4l2.6-3.5H4.2l3.8-4.8H5.2L12 2.5z"/>
+        </svg>
+        <span>Прогулка</span>
         <span class="cd" id="cd-walk" style="display:none;"></span>
       </button>
+
+      <!-- Врач -->
       <button class="care-btn" data-action="doctor">
-        <svg viewBox="0 0 24 24"><path d="M9 3h6a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2zm0 2v2h6V5H9zm3 4a1 1 0 0 0-1 1v2h-2a1 1 0 1 0 0 2h2v2a1 1 0 1 0 2 0v-2h2a1 1 0 1 0 0-2h-2v-2a1 1 0 0 0-1-1z"/></svg>
-        <span>Врач</span><span class="price">120🪙</span>
+        <svg viewBox="0 0 24 24">
+          <path d="M9 3h6a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2zm0 2v2h6V5H9zm3 4a1 1 0 0 0-1 1v2h-2a1 1 0 1 0 0 2h2v2a1 1 0 1 0 2 0v-2h2a1 1 0 1 0 0-2h-2v-2a1 1 0 0 0-1-1z"/>
+        </svg>
+        <span>Врач</span>
+        <span class="price">120🪙</span>
         <span class="cd" id="cd-doctor" style="display:none;"></span>
       </button>
+
+      <!-- Гардероб -->
       <button class="care-btn" id="btnWardrobe">
-        <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l6.5 3.75a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-6.52a2 2 0 0 1 1-1.73L11 7V5.73A2 2 0 0 1 12 2z"/></svg>
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l6.5 3.75a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-6.52a2 2 0 0 1 1-1.73L11 7V5.73A2 2 0 0 1 12 2z"/>
+        </svg>
         <span>Гардероб</span>
       </button>
     </div>
@@ -339,8 +386,10 @@
   const grayCache = {};
   const tintedCache = {};
 
+  const BOTTLE_PATH = 'M10 2h4a1 1 0 0 1 1 1v1.2c.6.3 1 .9 1 1.6V7h1a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3V9a2 2 0 0 1 2-2h1V5.8c0-.7.4-1.3 1-1.6V3a1 1 0 0 1-1-1zM11 4v1h2V4h-2zm-1 5v10a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V9h-6zm1 2h4v1h-4v-1zm0 2.5h4v1h-4v-1zm0 2.5h4v1h-4v-1z';
+
   const STATS_META = [
-    { key: 'hunger', label: 'Голод', color: '#ffb020', path: 'M18.94 2.002l.1 -.001l.096 .008l.095 .018l.094 .027l.092 .037l.086 .045l.08 .052l.076 .06l.076 .074l.06 .072l.03 .04l.051 .084l.043 .088l.034 .091l.025 .094l.02 .15l.002 18.059a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1v-1h-4a1 1 0 0 1 -1 -.994c-.033 -5.323 .97 -8.482 5.005 -12.434l.317 -.307l.072 -.06l.04 -.03l.084 -.051l.088 -.043l.091 -.034l.094 -.025zm-7.94 .998a1 1 0 0 1 1 1v3a4 4 0 0 1 -3 3.874v10.126a1 1 0 0 1 -2 0v-10.126a4 4 0 0 1 -3 -3.874v-3a1 1 0 1 1 2 0v3a2 2 0 0 0 1 1.732v-4.732a1 1 0 1 1 2 0l.001 4.732a2 2 0 0 0 .999 -1.732v-3a1 1 0 0 1 1 -1' },
+    { key: 'hunger', label: 'Голод', color: '#ffb020', path: BOTTLE_PATH },
     { key: 'energy', label: 'Энергия', color: '#5b9dff', path: 'M13 2l.018 .001l.016 .001l.083 .005l.011 .002h.011l.038 .009l.052 .008l.016 .006l.011 .001l.029 .011l.052 .014l.019 .009l.015 .004l.028 .014l.04 .017l.021 .012l.022 .01l.023 .015l.031 .017l.034 .024l.018 .011l.013 .012l.024 .017l.038 .034l.022 .017l.008 .01l.014 .012l.036 .041l.026 .027l.006 .009c.12 .147 .196 .322 .218 .513l.001 .012l.002 .041l.004 .064v6h5a1 1 0 0 1 .868 1.497l-.06 .091l-8 11c-.568 .783 -1.808 .38 -1.808 -.588v-6h-5a1 1 0 0 1 -.868 -1.497l.06 -.091l8 -11l.01 -.013l.018 -.024l.033 -.038l.018 -.022l.009 -.008l.013 -.014l.04 -.036l.028 -.026l.008 -.006a1 1 0 0 1 .402 -.199l.011 -.001l.027 -.005l.074 -.013l.011 -.001l.041 -.002z' },
     { key: 'happiness', label: 'Досуг', color: '#ff66b3', path: 'M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 7.046 -9.232a3 3 0 0 0 2.949 3.556a1 1 0 0 0 0 -2l-.117 -.007a1 1 0 0 1 .117 -1.993c1.726 0 3.453 .447 5 1.34zm-1.8 10.946a1 1 0 0 0 -1.414 .014a2.5 2.5 0 0 1 -3.572 0a1 1 0 0 0 -1.428 1.4a4.5 4.5 0 0 0 6.428 0a1 1 0 0 0 -.014 -1.414zm-6.19 -5.286l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993zm6 0l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993z' },
     { key: 'health', label: 'Здоровье', color: '#4cd964', path: 'M20.207 3.793a5.95 5.95 0 0 1 0 8.414l-8 8a5.95 5.95 0 0 1 -8.414 -8.414l8 -8a5.95 5.95 0 0 1 8.414 0m-7 1.414l-4.294 4.293l5.586 5.586l4.294 -4.292a3.95 3.95 0 1 0 -5.586 -5.586' }
@@ -441,7 +490,7 @@
     const bar = document.getElementById('ringsBar');
     if (!child) return;
     bar.innerHTML = '';
-    const R = 24.5, C = 2 * Math.PI * R;
+    const R = 19.5, C = 2 * Math.PI * R;
     STATS_META.forEach(meta => {
       const val = Math.max(0, Math.min(100, child[meta.key]));
       const col = val < 20 ? '#ff5c5c' : (val < 45 ? '#ffb020' : meta.color);
@@ -451,10 +500,10 @@
       item.innerHTML = `
         <div class="ring-wrap" id="wrap-${meta.key}">
           <div class="ring-popup" id="popup-${meta.key}">${val}%</div>
-          <svg class="ring-svg" viewBox="0 0 56 56">
-            <circle cx="28" cy="28" r="21" fill="#fffaf2"></circle>
-            <circle class="ring-bg" cx="28" cy="28" r="${R}"></circle>
-            <circle class="ring-fg" cx="28" cy="28" r="${R}" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"></circle>
+          <svg class="ring-svg" viewBox="0 0 46 46">
+            <circle cx="23" cy="23" r="17" fill="#fffaf2"></circle>
+            <circle class="ring-bg" cx="23" cy="23" r="${R}"></circle>
+            <circle class="ring-fg" cx="23" cy="23" r="${R}" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"></circle>
           </svg>
           <div class="ring-center" style="color:${col}">
             <svg viewBox="0 0 24 24" fill="currentColor">
@@ -788,6 +837,14 @@
     if (wCategory === 'hairColor') temp.hairColor = hex;
     else temp.eyeColor = hex;
     applyAppearance();
+  };
+
+  // Кнопка "Готово" в панели цвета: просто возвращает к стрелкам внутри гардероба
+  document.getElementById('wColorDone').onclick = () => {
+    if (wCategory === 'hairColor') wCategory = 'hair';
+    else if (wCategory === 'eyeColor') wCategory = 'skin';
+    updateCategoryUI();
+    updateWardrobeTag();
   };
 
   document.querySelectorAll('.w-cat-btn').forEach(btn => {
