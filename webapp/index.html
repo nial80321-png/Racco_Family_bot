@@ -46,7 +46,6 @@
   .stage.blinking .eye-part:not(.layer-off) { transform: scaleY(0.04); opacity: 0; }
   .stage.blinking .l-closed:not(.layer-off) { opacity: 1; }
 
-  /* Верхняя панель шкал */
   .rings-bar {
     position: absolute;
     top: calc(4px + env(safe-area-inset-top));
@@ -93,7 +92,6 @@
   }
   @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
 
-  /* Нижняя панель */
   .bottom-panel {
     width: 100%; background: rgba(250, 242, 230, 0.96);
     padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
@@ -125,7 +123,6 @@
   }
   .care-btn .price { font-size: 8.5px; color: #9a7f65; }
 
-  /* Гардероб */
   .wardrobe-ui {
     position: absolute; inset: 0; z-index: 40; pointer-events: none;
   }
@@ -175,20 +172,10 @@
   .w-color-row input[type="range"] { flex: 1; accent-color: #e3955f; min-width: 0; }
   .w-pick { width: 48px; height: 32px; border: none; background: transparent; padding: 0; cursor: pointer; }
 
-  .w-color-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 2px;
-  }
+  .w-color-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
   .w-color-done {
-    background: #ffe4c9;
-    border: 1px solid #dfb087;
-    color: #5b4636;
-    border-radius: 10px;
-    padding: 6px 14px;
-    font-size: 12.5px;
-    font-weight: 700;
-    cursor: pointer;
+    background: #ffe4c9; border: 1px solid #dfb087; color: #5b4636;
+    border-radius: 10px; padding: 6px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;
   }
   .w-color-done:active { transform: scale(.96); }
 
@@ -288,7 +275,6 @@
       <span id="budgetInfo">Бюджет раздельный</span>
     </div>
     <div class="care-row">
-      <!-- Покормить: бутылочка -->
       <button class="care-btn" data-action="feed">
         <svg viewBox="0 0 64 64">
           <path fill="currentColor" d="M32 3c-4 0-6 3-6 6v4h12V9c0-3-2-6-6-6z"/>
@@ -301,7 +287,6 @@
         <span class="cd" id="cd-feed" style="display:none;"></span>
       </button>
 
-      <!-- Сон: месяц -->
       <button class="care-btn" data-action="sleep">
         <svg viewBox="0 0 64 64">
           <path fill="currentColor" d="M27 8a27 27 0 1 0 29 36A22 22 0 0 1 27 8z"/>
@@ -312,7 +297,6 @@
         <span class="cd" id="cd-sleep" style="display:none;"></span>
       </button>
 
-      <!-- Поиграть: мячик -->
       <button class="care-btn" data-action="play">
         <svg viewBox="0 0 64 64">
           <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
@@ -325,7 +309,6 @@
         <span class="cd" id="cd-play" style="display:none;"></span>
       </button>
 
-      <!-- Прогулка: дерево -->
       <button class="care-btn" data-action="walk">
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" d="M12 2.5l4.8 5.7h-2.8l3.8 4.8h-3.8l2.6 3.5h-4.6v4a1 1 0 0 1-2 0v-4H5.4l2.6-3.5H4.2l3.8-4.8H5.2L12 2.5z"/>
@@ -334,7 +317,6 @@
         <span class="cd" id="cd-walk" style="display:none;"></span>
       </button>
 
-      <!-- Врач -->
       <button class="care-btn" data-action="doctor">
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" d="M9 3h6a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2zm0 2v2h6V5H9zm3 4a1 1 0 0 0-1 1v2h-2a1 1 0 1 0 0 2h2v2a1 1 0 1 0 2 0v-2h2a1 1 0 1 0 0-2h-2v-2a1 1 0 0 0-1-1z"/>
@@ -344,7 +326,6 @@
         <span class="cd" id="cd-doctor" style="display:none;"></span>
       </button>
 
-      <!-- Гардероб -->
       <button class="care-btn" id="btnWardrobe">
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l6.5 3.75a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-6.52a2 2 0 0 1 1-1.73L11 7V5.73A2 2 0 0 1 12 2z"/>
@@ -426,6 +407,16 @@
     el.classList.add('show');
     clearTimeout(el._t);
     el._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function isItemLocked(type, id) {
+    if (type === 'clothes') {
+      return String(id) !== '0' && !unlockedClothes.has(String(id));
+    }
+    if (type === 'hat') {
+      return String(id) !== '' && !unlockedHats.has(String(id));
+    }
+    return false;
   }
 
   function hexToHsl(hex) {
@@ -738,10 +729,10 @@
     if (save) {
       try {
         const toBuy = [];
-        if (String(temp.clothes) !== '0' && !unlockedClothes.has(String(temp.clothes))) {
+        if (isItemLocked('clothes', temp.clothes)) {
           toBuy.push({ type: 'clothes', id: String(temp.clothes) });
         }
-        if (String(temp.hat) && !unlockedHats.has(String(temp.hat))) {
+        if (isItemLocked('hat', temp.hat)) {
           toBuy.push({ type: 'hat', id: String(temp.hat) });
         }
 
@@ -797,10 +788,10 @@
   function updateWardrobeTag() {
     let locked = false;
     let priceText = '';
-    if (wCategory === 'clothes' && String(temp.clothes) !== '0' && !unlockedClothes.has(String(temp.clothes))) {
+    if (wCategory === 'clothes' && isItemLocked('clothes', temp.clothes)) {
       locked = true; priceText = '10 🪙 (нажми ✓, чтобы купить)';
     }
-    if (wCategory === 'hat' && String(temp.hat) && !unlockedHats.has(String(temp.hat))) {
+    if (wCategory === 'hat' && isItemLocked('hat', temp.hat)) {
       locked = true; priceText = '10 🪙 (нажми ✓, чтобы купить)';
     }
     if (locked) {
@@ -870,7 +861,20 @@
 
   document.querySelectorAll('.w-cat-btn').forEach(btn => {
     btn.onclick = () => {
-      wCategory = btn.dataset.cat;
+      const newCat = btn.dataset.cat;
+      if (newCat === wCategory) return;
+
+      // Если уходим из категории с некупленной вещью — возвращаем надетую ранее, чтобы не списывались деньги случайно
+      if (wCategory === 'hat' && isItemLocked('hat', temp.hat)) {
+        temp.hat = String(child.hat || '');
+        applyAppearance();
+      }
+      if (wCategory === 'clothes' && isItemLocked('clothes', temp.clothes)) {
+        temp.clothes = String(child.clothes || '0');
+        applyAppearance();
+      }
+
+      wCategory = newCat;
       updateCategoryUI();
       updateWardrobeTag();
     };
