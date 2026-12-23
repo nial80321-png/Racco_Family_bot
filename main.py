@@ -731,27 +731,30 @@ async def cb_budget(call: CallbackQuery):
 
 # ------------------ «Горько!» ------------------
 
-@dp.message(F.text)
-async def gorko_listener(message: Message):
-    if message.chat.id not in GORKO:
-        return
-    if message.text.startswith("/"):
-        return
-    session = GORKO[message.chat.id]
+def is_gorko_message(message: Message) -> bool:
+    if not message.text or message.text.startswith("/"):
+        return False
+    session = GORKO.get(message.chat.id)
+    if not session:
+        return False
     if int(time.time()) > session["until"]:
+        return False
+    return "горько" in message.text.lower()
+
+@dp.message(is_gorko_message)
+async def gorko_listener(message: Message):
+    session = GORKO.get(message.chat.id)
+    if not session or session["count"] >= 30:
         return
-    if "горько" in message.text.lower():
-        if session["count"] >= 30:
-            return
-        session["count"] += 1
-        a, b = session["a"], session["b"]
-        row = await get_sympathy(message.chat.id, a, b)
-        base = row[0] if row else 15
-        new_score = min(300, base + 1)
-        await set_sympathy(message.chat.id, a, b, new_score)
-        if session["count"] == 30:
-            await message.reply("🎉 30 раз «Горько!» — максимум симпатии получен!")
-        await check_sympathy_300(message.chat.id, a, b, new_score)
+    session["count"] += 1
+    a, b = session["a"], session["b"]
+    row = await get_sympathy(message.chat.id, a, b)
+    base = row[0] if row else 15
+    new_score = min(300, base + 1)
+    await set_sympathy(message.chat.id, a, b, new_score)
+    if session["count"] == 30:
+        await message.reply("🎉 30 раз «Горько!» — максимум симпатии получен!")
+    await check_sympathy_300(message.chat.id, a, b, new_score)
 
 async def finalize_gorko(chat_id: int):
     await asyncio.sleep(61)
