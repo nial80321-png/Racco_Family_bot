@@ -46,7 +46,7 @@
   .stage.blinking .eye-part:not(.layer-off) { transform: scaleY(0.04); opacity: 0; }
   .stage.blinking .l-closed:not(.layer-off) { opacity: 1; }
 
-  /* Верхняя панель шкал — компактная и кремовая */
+  /* Верхняя панель шкал */
   .rings-bar {
     position: absolute;
     top: calc(4px + env(safe-area-inset-top));
@@ -75,7 +75,7 @@
   .ring-bg { fill: none; stroke: #e6d8c5; stroke-width: 5; }
   .ring-fg { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .3s; }
   .ring-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .ring-center svg { width: 18px; height: 18px; display: block; filter: drop-shadow(0 1px 1px rgba(120,90,60,.22)); }
+  .ring-center svg { width: 20px; height: 20px; display: block; filter: drop-shadow(0 1px 1px rgba(120,90,60,.22)); }
   .ring-popup {
     position: absolute; top: -14px; left: 50%; transform: translate(-50%, 6px);
     background: rgba(90, 70, 52, 0.95); color: #fffaf2; font-size: 10px; font-weight: 700;
@@ -93,7 +93,7 @@
   }
   @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
 
-  /* Нижняя панель — тёплый крем */
+  /* Нижняя панель */
   .bottom-panel {
     width: 100%; background: rgba(250, 242, 230, 0.96);
     padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
@@ -117,7 +117,7 @@
     text-align: center; line-height: 1.1;
   }
   .care-btn:active { transform: translateY(1px); box-shadow: none; }
-  .care-btn svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
+  .care-btn svg { width: 22px; height: 22px; flex-shrink: 0; display: block; }
   .care-btn.disabled { opacity: .5; }
   .care-btn .cd {
     position: absolute; top: -5px; right: -3px; background: #fff3df;
@@ -158,7 +158,6 @@
   }
   .w-cat-btn.active { background: #ffe4c9; color: #5b4636; box-shadow: inset 0 0 0 1.5px #e3a878; }
 
-  /* Панель ползунков цвета */
   .w-color-panel {
     position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
     width: min(92%, 360px);
@@ -291,18 +290,23 @@
     <div class="care-row">
       <!-- Покормить: бутылочка -->
       <button class="care-btn" data-action="feed">
-        <svg viewBox="0 0 24 24">
-          <path d="M10 2h4a1 1 0 0 1 1 1v1.2c.6.3 1 .9 1 1.6V7h1a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3V9a2 2 0 0 1 2-2h1V5.8c0-.7.4-1.3 1-1.6V3a1 1 0 0 1-1-1zM11 4v1h2V4h-2zm-1 5v10a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V9h-6zm1 2h4v1h-4v-1zm0 2.5h4v1h-4v-1zm0 2.5h4v1h-4v-1z"/>
+        <svg viewBox="0 0 64 64">
+          <path fill="currentColor" d="M32 3c-4 0-6 3-6 6v4h12V9c0-3-2-6-6-6z"/>
+          <rect fill="currentColor" x="19" y="15" width="26" height="8" rx="3"/>
+          <path fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M22 23h20c2 3 4 5 4 9v23a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V32c0-4 2-6 4-9z"/>
+          <path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M22 35h9M22 43h9M22 51h9"/>
         </svg>
         <span>Покормить</span>
         <span class="price">30🪙</span>
         <span class="cd" id="cd-feed" style="display:none;"></span>
       </button>
 
-      <!-- Сон: полумесяц -->
+      <!-- Сон: месяц -->
       <button class="care-btn" data-action="sleep">
-        <svg viewBox="0 0 24 24">
-          <path d="M13.2 2.1a1 1 0 0 0-1.2 1.2A8 8 0 1 1 20.7 12a1 1 0 0 0 1.2 1.2A10 10 0 1 0 13.2 2.1z"/>
+        <svg viewBox="0 0 64 64">
+          <path fill="currentColor" d="M27 8a27 27 0 1 0 29 36A22 22 0 0 1 27 8z"/>
+          <path fill="currentColor" d="M44 5l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+          <path fill="currentColor" d="M56 27l1.8 4.7 4.7 1.8-4.7 1.8L56 40l-1.8-4.7-4.7-1.8 4.7-1.8z"/>
         </svg>
         <span>Сон</span>
         <span class="cd" id="cd-sleep" style="display:none;"></span>
@@ -310,8 +314,12 @@
 
       <!-- Поиграть: мячик -->
       <button class="care-btn" data-action="play">
-        <svg viewBox="0 0 24 24">
-          <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2c1.1 0 2.2.3 3.1.8L12 8.2 8.9 4.8C9.8 4.3 10.9 4 12 4zM6.4 6.4l3.2 1.6-1.6 3.2-3.2-1.6c.3-1.2.9-2.3 1.6-3.2zm11.2 0c.8.9 1.3 2 1.6 3.2l-3.2 1.6-1.6-3.2 3.2-1.6zM12 10.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8zM4.3 11.9c0-.7.1-1.3.3-1.9l3.2 1.6-1.6 3.2c-.9-.9-1.6-1.9-1.9-2.9zm15.4 0c-.3 1-.9 2-1.9 2.9l-1.6-3.2 3.2-1.6c.2.6.3 1.2.3 1.9zM8.6 16.4l1.6-3.2 3.2 1.6-1.6 3.2c-1.1-.3-2.2-.8-3.2-1.6zm6.8 0c-1 .8-2.1 1.3-3.2 1.6l-1.6-3.2 3.2-1.6 1.6 3.2z"/>
+        <svg viewBox="0 0 64 64">
+          <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="32" cy="32" r="27"/>
+            <path d="M13 13c8 10 8 28 0 38M51 13c-8 10-8 28 0 38"/>
+          </g>
+          <path fill="currentColor" d="M32 21l3.2 7.3 7.8.7-5.9 5.2 1.8 7.8-6.9-4.1-6.9 4.1 1.8-7.8-5.9-5.2 7.8-.7z"/>
         </svg>
         <span>Поиграть</span>
         <span class="cd" id="cd-play" style="display:none;"></span>
@@ -320,7 +328,7 @@
       <!-- Прогулка: дерево -->
       <button class="care-btn" data-action="walk">
         <svg viewBox="0 0 24 24">
-          <path d="M12 2.5l4.8 5.7h-2.8l3.8 4.8h-3.8l2.6 3.5h-4.6v4a1 1 0 0 1-2 0v-4H5.4l2.6-3.5H4.2l3.8-4.8H5.2L12 2.5z"/>
+          <path fill="currentColor" d="M12 2.5l4.8 5.7h-2.8l3.8 4.8h-3.8l2.6 3.5h-4.6v4a1 1 0 0 1-2 0v-4H5.4l2.6-3.5H4.2l3.8-4.8H5.2L12 2.5z"/>
         </svg>
         <span>Прогулка</span>
         <span class="cd" id="cd-walk" style="display:none;"></span>
@@ -329,7 +337,7 @@
       <!-- Врач -->
       <button class="care-btn" data-action="doctor">
         <svg viewBox="0 0 24 24">
-          <path d="M9 3h6a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2zm0 2v2h6V5H9zm3 4a1 1 0 0 0-1 1v2h-2a1 1 0 1 0 0 2h2v2a1 1 0 1 0 2 0v-2h2a1 1 0 1 0 0-2h-2v-2a1 1 0 0 0-1-1z"/>
+          <path fill="currentColor" d="M9 3h6a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2zm0 2v2h6V5H9zm3 4a1 1 0 0 0-1 1v2h-2a1 1 0 1 0 0 2h2v2a1 1 0 1 0 2 0v-2h2a1 1 0 1 0 0-2h-2v-2a1 1 0 0 0-1-1z"/>
         </svg>
         <span>Врач</span>
         <span class="price">120🪙</span>
@@ -339,7 +347,7 @@
       <!-- Гардероб -->
       <button class="care-btn" id="btnWardrobe">
         <svg viewBox="0 0 24 24">
-          <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l6.5 3.75a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-6.52a2 2 0 0 1 1-1.73L11 7V5.73A2 2 0 0 1 12 2z"/>
+          <path fill="currentColor" d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l6.5 3.75a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-6.52a2 2 0 0 1 1-1.73L11 7V5.73A2 2 0 0 1 12 2z"/>
         </svg>
         <span>Гардероб</span>
       </button>
@@ -386,13 +394,30 @@
   const grayCache = {};
   const tintedCache = {};
 
-  const BOTTLE_PATH = 'M10 2h4a1 1 0 0 1 1 1v1.2c.6.3 1 .9 1 1.6V7h1a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3V9a2 2 0 0 1 2-2h1V5.8c0-.7.4-1.3 1-1.6V3a1 1 0 0 1-1-1zM11 4v1h2V4h-2zm-1 5v10a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V9h-6zm1 2h4v1h-4v-1zm0 2.5h4v1h-4v-1zm0 2.5h4v1h-4v-1z';
+  const BOTTLE_SVG = `
+    <path fill="currentColor" d="M32 3c-4 0-6 3-6 6v4h12V9c0-3-2-6-6-6z"/>
+    <rect fill="currentColor" x="19" y="15" width="26" height="8" rx="3"/>
+    <path fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M22 23h20c2 3 4 5 4 9v23a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V32c0-4 2-6 4-9z"/>
+    <path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M22 35h9M22 43h9M22 51h9"/>
+  `;
+  const MOON_SVG = `
+    <path fill="currentColor" d="M27 8a27 27 0 1 0 29 36A22 22 0 0 1 27 8z"/>
+    <path fill="currentColor" d="M44 5l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+    <path fill="currentColor" d="M56 27l1.8 4.7 4.7 1.8-4.7 1.8L56 40l-1.8-4.7-4.7-1.8 4.7-1.8z"/>
+  `;
+  const BALL_SVG = `
+    <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="32" cy="32" r="27"/>
+      <path d="M13 13c8 10 8 28 0 38M51 13c-8 10-8 28 0 38"/>
+    </g>
+    <path fill="currentColor" d="M32 21l3.2 7.3 7.8.7-5.9 5.2 1.8 7.8-6.9-4.1-6.9 4.1 1.8-7.8-5.9-5.2 7.8-.7z"/>
+  `;
 
   const STATS_META = [
-    { key: 'hunger', label: 'Голод', color: '#ffb020', path: BOTTLE_PATH },
-    { key: 'energy', label: 'Энергия', color: '#5b9dff', path: 'M13 2l.018 .001l.016 .001l.083 .005l.011 .002h.011l.038 .009l.052 .008l.016 .006l.011 .001l.029 .011l.052 .014l.019 .009l.015 .004l.028 .014l.04 .017l.021 .012l.022 .01l.023 .015l.031 .017l.034 .024l.018 .011l.013 .012l.024 .017l.038 .034l.022 .017l.008 .01l.014 .012l.036 .041l.026 .027l.006 .009c.12 .147 .196 .322 .218 .513l.001 .012l.002 .041l.004 .064v6h5a1 1 0 0 1 .868 1.497l-.06 .091l-8 11c-.568 .783 -1.808 .38 -1.808 -.588v-6h-5a1 1 0 0 1 -.868 -1.497l.06 -.091l8 -11l.01 -.013l.018 -.024l.033 -.038l.018 -.022l.009 -.008l.013 -.014l.04 -.036l.028 -.026l.008 -.006a1 1 0 0 1 .402 -.199l.011 -.001l.027 -.005l.074 -.013l.011 -.001l.041 -.002z' },
-    { key: 'happiness', label: 'Досуг', color: '#ff66b3', path: 'M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 7.046 -9.232a3 3 0 0 0 2.949 3.556a1 1 0 0 0 0 -2l-.117 -.007a1 1 0 0 1 .117 -1.993c1.726 0 3.453 .447 5 1.34zm-1.8 10.946a1 1 0 0 0 -1.414 .014a2.5 2.5 0 0 1 -3.572 0a1 1 0 0 0 -1.428 1.4a4.5 4.5 0 0 0 6.428 0a1 1 0 0 0 -.014 -1.414zm-6.19 -5.286l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993zm6 0l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993z' },
-    { key: 'health', label: 'Здоровье', color: '#4cd964', path: 'M20.207 3.793a5.95 5.95 0 0 1 0 8.414l-8 8a5.95 5.95 0 0 1 -8.414 -8.414l8 -8a5.95 5.95 0 0 1 8.414 0m-7 1.414l-4.294 4.293l5.586 5.586l4.294 -4.292a3.95 3.95 0 1 0 -5.586 -5.586' }
+    { key: 'hunger', label: 'Голод', color: '#ffb020', vb: '0 0 64 64', inner: BOTTLE_SVG },
+    { key: 'energy', label: 'Энергия', color: '#5b9dff', vb: '0 0 64 64', inner: MOON_SVG },
+    { key: 'happiness', label: 'Досуг', color: '#ff66b3', vb: '0 0 64 64', inner: BALL_SVG },
+    { key: 'health', label: 'Здоровье', color: '#4cd964', vb: '0 0 24 24', inner: '<path fill="currentColor" d="M20.207 3.793a5.95 5.95 0 0 1 0 8.414l-8 8a5.95 5.95 0 0 1 -8.414 -8.414l8 -8a5.95 5.95 0 0 1 8.414 0m-7 1.414l-4.294 4.293l5.586 5.586l4.294 -4.292a3.95 3.95 0 1 0 -5.586 -5.586"/>' }
   ];
 
   function toast(msg) {
@@ -506,10 +531,7 @@
             <circle class="ring-fg" cx="23" cy="23" r="${R}" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"></circle>
           </svg>
           <div class="ring-center" style="color:${col}">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-              <path d="${meta.path}"/>
-            </svg>
+            <svg viewBox="${meta.vb}">${meta.inner}</svg>
           </div>
         </div>
         <div class="ring-label">${meta.label}</div>
@@ -839,7 +861,6 @@
     applyAppearance();
   };
 
-  // Кнопка "Готово" в панели цвета: просто возвращает к стрелкам внутри гардероба
   document.getElementById('wColorDone').onclick = () => {
     if (wCategory === 'hairColor') wCategory = 'hair';
     else if (wCategory === 'eyeColor') wCategory = 'skin';
