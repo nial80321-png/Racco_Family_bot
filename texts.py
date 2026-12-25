@@ -65,7 +65,7 @@ INTERFERENCE_EVENTS = [
 WEDDING_TIERS = {
     100: {"title": "💍 Роспись в ЗАГСе", "file": "Zags1.png", "text_color": "#5a3e52"},
     300: {"title": "🥂 Свадьба в банкетном кафе", "file": "Zags2.png", "text_color": "#4a2c5e"},
-    700: {"title": "🎉 Пышная свадьба в ресторане", "file": "Zags3.png", "text_color": "#fff3c4"},
+    700: {"title": "🎉 Пышная свадьба в ресторане", "file": "Zags3.png", "text_color": "#3d2508"},
 }
 
 WEDDING_WISHES = [
@@ -78,3 +78,5 @@ WEDDING_WISHES = [
     "Семейное счастье — это когда есть с кем разделить последний кусочек пиццы.",
     "Совет вам да любовь, а соседям — терпения!",
 ]
+
+BABY_NAMES = ["Аня", "Ваня", "Соня", "Макс", "Мия", "Лев"]

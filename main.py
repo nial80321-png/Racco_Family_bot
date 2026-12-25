@@ -8,7 +8,7 @@ import os
 from datetime import datetime
 
 import aiosqlite
-from aiogram import Bot, Dispatcher, F
+from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
@@ -16,7 +16,7 @@ from aiogram.filters import Command
 from aiogram.types import (
     Message, Update, CallbackQuery,
     InlineKeyboardMarkup, InlineKeyboardButton,
-    WebAppInfo, BufferedInputFile
+    WebAppInfo, BufferedInputFile, FSInputFile
 )
 from fastapi import FastAPI, Request, Query
 from fastapi.responses import JSONResponse
@@ -32,7 +32,7 @@ from database import (
 from texts import (
     FLIRT_PHRASES, DAILY_EVENTS,
     DATE_PLACES, DATE_EVENTS, INTERFERENCE_EVENTS,
-    WEDDING_TIERS, WEDDING_WISHES
+    WEDDING_TIERS, WEDDING_WISHES, BABY_NAMES
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -65,6 +65,7 @@ WED_INVITES = {}
 WED_SEQ = 0
 GORKO = {}
 GORKO_FINALIZED = set()
+GENDER_PARTIES = {}
 
 # ------------------ Вспомогательные ------------------
 
@@ -170,6 +171,27 @@ async def generate_wedding_card(tier: int, u1_id: int, u1_name: str, u2_id: int,
     caption = f"💍 <b>{safe(u1_name)}</b> и <b>{safe(u2_name)}</b> заключили брак!\n{info['title']}"
     return BufferedInputFile(buf.getvalue(), filename="wedding.png"), caption
 
+def child_kb(chat_id: int):
+    url = f"{WEBAPP_BASE_URL}?chat_id={chat_id}"
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="👶 Уход за ребёнком", web_app=WebAppInfo(url=url))
+    ]])
+
+async def send_with_child_button(message: Message, text: str, chat_id: int, extra_rows=None):
+    kb_rows = [[
+        InlineKeyboardButton(text="👶 Уход за ребёнком", web_app=WebAppInfo(url=f"{WEBAPP_BASE_URL}?chat_id={chat_id}"))
+    ]]
+    if extra_rows:
+        kb_rows.extend(extra_rows)
+    try:
+        await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows))
+    except TelegramBadRequest:
+        kb_rows[0] = [InlineKeyboardButton(text="👶 Уход за ребёнком", url=child_startapp_link(chat_id))]
+        await message.answer(
+            text + "\n\n<i>Если кнопка не открывает приложение — включи Main Mini App в BotFather.</i>",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows)
+        )
+
 # ------------------ Общий бюджет / проверки ------------------
 
 async def get_marriage_full(chat_id: int, user_id: int):
@@ -190,10 +212,7 @@ async def spend_family_coins(chat_id: int, user_id: int, amount: int) -> bool:
         db.row_factory = aiosqlite.Row
         if marriage and marriage["shared_budget"] == 1:
             if marriage["shared_coins"] >= amount:
-                await db.execute(
-                    "UPDATE marriages SET shared_coins = shared_coins - ? WHERE id=?",
-                    (amount, marriage["id"])
-                )
+                await db.execute("UPDATE marriages SET shared_coins = shared_coins - ? WHERE id=?", (amount, marriage["id"]))
                 await db.commit()
                 return True
             return False
@@ -239,12 +258,10 @@ async def check_sympathy_300(chat_id: int, u1: int, u2: int, score: int):
         else:
             await db.execute("UPDATE users SET coins = coins + 500 WHERE user_id IN (?, ?)", (a, b))
         await db.commit()
-
     try:
         await bot.send_message(
             chat_id,
-            "💖 <b>Любовь не знает границ!</b>\n"
-            "Ваша симпатия достигла 300! Награда: <b>1000 монет</b> (один раз на пару)."
+            "💖 <b>Любовь не знает границ!</b>\nВаша симпатия достигла 300! Награда: <b>1000 монет</b> (один раз на пару)."
         )
     except Exception:
         pass
@@ -273,6 +290,7 @@ async def cmd_help(message: Message):
         "/hospital — точный результат (300🪙)\n"
         "/uzy — УЗИ\n"
         "/courses — курсы для беременных\n"
+        "/name Имя — выбрать имя ребёнку\n"
         "/event — случайное событие дня"
     )
 
@@ -547,26 +565,22 @@ async def cmd_marry(message: Message):
     if target_id == message.from_user.id:
         await message.answer("Жениться на себе? Смело, но нет.")
         return
-
     cd1 = await check_cooldown(message.chat.id, message.from_user.id)
     cd2 = await check_cooldown(message.chat.id, target_id)
     if cd1 > 0 or cd2 > 0:
         days = max(cd1, cd2) // 86400 + 1
         await message.answer(f"Ты ещё под впечатлением развода. Новый брак возможен через <b>{days} дн.</b>")
         return
-
     m1 = await get_active_marriage(message.chat.id, message.from_user.id)
     m2 = await get_active_marriage(message.chat.id, target_id)
     if m1 or m2:
         await message.answer("Один из вас уже в браке в этом чате.")
         return
-
     row = await get_sympathy(message.chat.id, message.from_user.id, target_id)
     score = row[0] if row else 15
     if score < 70:
         await message.answer(f"Слишком рано: симпатия {score}/70.")
         return
-
     global WED_SEQ
     WED_SEQ += 1
     wid = WED_SEQ
@@ -596,12 +610,10 @@ async def cb_wed_answer(call: CallbackQuery):
     if call.from_user.id != inv["target_id"]:
         await call.answer("Это предложение не для тебя 😉", show_alert=True)
         return
-
     if action == "wdec":
         await call.message.edit_text(f"💔 <b>{safe(inv['target_name'])}</b> отказал(а). <b>{safe(inv['initiator_name'])}</b>, держись!")
         await call.answer("Отказ")
         return
-
     buttons = []
     for tier, info in WEDDING_TIERS.items():
         buttons.append([InlineKeyboardButton(
@@ -609,8 +621,7 @@ async def cb_wed_answer(call: CallbackQuery):
             callback_data=f"wtier|{wid_raw}|{tier}"
         )])
     await call.message.edit_text(
-        f"💖 <b>{safe(inv['target_name'])}</b> согласился(ась)!\n"
-        f"<b>{safe(inv['initiator_name'])}</b>, выбери формат свадьбы:",
+        f"💖 <b>{safe(inv['target_name'])}</b> согласился(ась)!\n<b>{safe(inv['initiator_name'])}</b>, выбери формат свадьбы:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
     )
     await call.answer("Ура!")
@@ -626,12 +637,10 @@ async def cb_wed_tier(call: CallbackQuery):
     if call.from_user.id != inv["initiator_id"]:
         await call.answer("Формат выбирает тот, кто сделал предложение 😉", show_alert=True)
         return
-
     ok = await spend_family_coins(inv["chat_id"], inv["initiator_id"], tier)
     if not ok:
         await call.answer(f"Не хватает {tier} монет!", show_alert=True)
         return
-
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
@@ -641,7 +650,6 @@ async def cb_wed_tier(call: CallbackQuery):
         )
         marriage_id = cur.lastrowid
         await db.commit()
-
     if tier == 700:
         a, b = sorted((inv["initiator_id"], inv["target_id"]))
         row = await get_sympathy(inv["chat_id"], a, b)
@@ -649,7 +657,6 @@ async def cb_wed_tier(call: CallbackQuery):
         new_score = min(300, base + 50)
         await set_sympathy(inv["chat_id"], a, b, new_score)
         await check_sympathy_300(inv["chat_id"], a, b, new_score)
-
     photo, caption = await generate_wedding_card(
         tier,
         inv["initiator_id"], inv["initiator_name"],
@@ -660,7 +667,6 @@ async def cb_wed_tier(call: CallbackQuery):
         await call.message.answer_photo(photo=photo, caption=caption)
     else:
         await call.message.answer(caption or "💍 Брак заключён!")
-
     if tier == 700:
         a, b = sorted((inv["initiator_id"], inv["target_id"]))
         GORKO[inv["chat_id"]] = {
@@ -671,7 +677,6 @@ async def cb_wed_tier(call: CallbackQuery):
         }
         asyncio.create_task(finalize_gorko(inv["chat_id"]))
         await call.message.answer("🎉 Гости, у вас 1 минута! Кричите «горько» в чат (максимум 30 сообщений)!")
-
     kb_budget = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="💰 Общий бюджет", callback_data=f"budg|{marriage_id}|shared"),
         InlineKeyboardButton(text="💳 Раздельный", callback_data=f"budg|{marriage_id}|separate"),
@@ -703,26 +708,18 @@ async def cb_budget(call: CallbackQuery):
         await db.commit()
         cur = await db.execute("SELECT user_id, choice FROM budget_votes WHERE marriage_id=?", (marriage_id,))
         votes = {r["user_id"]: r["choice"] for r in await cur.fetchall()}
-
         if "separate" in votes.values():
             await db.execute("UPDATE marriages SET shared_budget=0, budget_chosen=1 WHERE id=?", (marriage_id,))
             await db.commit()
             await call.message.edit_text("💳 Семейный бюджет: <b>раздельный</b>.")
             await call.answer("Раздельный бюджет")
             return
-
         if len(votes) == 2 and all(v == "shared" for v in votes.values()):
-            cur = await db.execute(
-                "SELECT user_id, coins FROM users WHERE user_id IN (?, ?)",
-                (mar["user_a"], mar["user_b"])
-            )
+            cur = await db.execute("SELECT user_id, coins FROM users WHERE user_id IN (?, ?)", (mar["user_a"], mar["user_b"]))
             rows = await cur.fetchall()
             total = sum(r["coins"] for r in rows)
             await db.execute("UPDATE users SET coins=0 WHERE user_id IN (?, ?)", (mar["user_a"], mar["user_b"]))
-            await db.execute(
-                "UPDATE marriages SET shared_budget=1, budget_chosen=1, shared_coins=? WHERE id=?",
-                (total, marriage_id)
-            )
+            await db.execute("UPDATE marriages SET shared_budget=1, budget_chosen=1, shared_coins=? WHERE id=?", (total, marriage_id))
             await db.commit()
             await call.message.edit_text(f"💰 Семейный бюджет: <b>общий</b> ({total}🪙 в кошельке).")
             await call.answer("Общий бюджет")
@@ -765,14 +762,11 @@ async def finalize_gorko(chat_id: int):
     if not session:
         return
     try:
-        await bot.send_message(
-            chat_id,
-            f"🥂 «Горько!» кричали <b>{session['count']}</b> раз. +{session['count']} симпатии!"
-        )
+        await bot.send_message(chat_id, f"🥂 «Горько!» кричали <b>{session['count']}</b> раз. +{session['count']} симпатии!")
     except Exception:
         pass
 
-# ------------------ Семья / Развод ------------------
+# ------------------ Семья / имя / развод ------------------
 
 @dp.message(Command("family"))
 async def cmd_family(message: Message):
@@ -787,23 +781,20 @@ async def cmd_family(message: Message):
     row = await get_sympathy(message.chat.id, a, b)
     score = row[0] if row else 15
     days = max(1, (int(time.time()) - mar["created_at"]) // 86400 + 1)
-
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("SELECT * FROM children WHERE marriage_id=? AND taken_by_service=0", (mar["id"],))
         kids = [dict(r) for r in await cur.fetchall()]
-
     budget_line = (
         f"💰 Общий бюджет: <b>{mar['shared_coins']}</b> монет"
-        if mar["shared_budget"] == 1
-        else "💳 Бюджет раздельный"
+        if mar["shared_budget"] == 1 else "💳 Бюджет раздельный"
     )
     kids_line = "Дети: пока нет"
     if kids:
         kids_line = "Дети:\n" + "\n".join(
             f"• 👶 {safe(k['name'])} (возраст: {k['age_days']} дн.)" for k in kids
         )
-    await message.answer(
+    text = (
         f"👨‍👩‍👧 <b>Семья</b>\n"
         f"💞 {safe(message.from_user.first_name)} + {safe(spouse_name)}\n"
         f"📅 Вместе: <b>{days} дн.</b>\n"
@@ -811,6 +802,64 @@ async def cmd_family(message: Message):
         f"{budget_line}\n"
         f"{kids_line}"
     )
+    extra_rows = []
+    if kids:
+        extra_rows.append([InlineKeyboardButton(text="✏️ Переименовать ребёнка", callback_data=f"nmp|{kids[-1]['id']}")])
+        await send_with_child_button(message, text, message.chat.id, extra_rows)
+    else:
+        await message.answer(text)
+
+@dp.message(Command("name"))
+async def cmd_name(message: Message):
+    mar = await get_marriage_full(message.chat.id, message.from_user.id)
+    if not mar:
+        await message.answer("Сначала нужен брак и ребёнок.")
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM children WHERE marriage_id=? AND taken_by_service=0 ORDER BY id DESC",
+            (mar["id"],)
+        )
+        kids = [dict(r) for r in await cur.fetchall()]
+    if not kids:
+        await message.answer("У вас пока нет детей.")
+        return
+    if len(parts) < 2 or not parts[1].strip():
+        await message.answer("Напиши: <code>/name Аня</code>")
+        return
+    new_name = parts[1].strip()[:24]
+    target = next((k for k in kids if k["name"] == "Малыш"), kids[-1])
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("UPDATE children SET name=? WHERE id=?", (new_name, target["id"]))
+        await db.commit()
+    await message.answer(f"✅ Ребёнок теперь зовётся <b>{safe(new_name)}</b>!")
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("nmp|"))
+async def cb_name_prompt(call: CallbackQuery):
+    child_id = int(call.data.split("|")[1])
+    await call.answer()
+    kb_rows = [[InlineKeyboardButton(text=n, callback_data=f"setn|{child_id}|{n}") for n in BABY_NAMES[:3]],
+               [InlineKeyboardButton(text=n, callback_data=f"setn|{child_id}|{n}") for n in BABY_NAMES[3:]]]
+    await call.message.answer(
+        "Выбери имя или напиши своё командой <code>/name Имя</code>:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows)
+    )
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("setn|"))
+async def cb_set_name(call: CallbackQuery):
+    parts = call.data.split("|")
+    child_id, name = int(parts[1]), parts[2]
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("UPDATE children SET name=? WHERE id=?", (name, child_id))
+        await db.commit()
+    await call.answer(f"Имя: {name}")
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await call.message.answer(f"✅ Ребёнок теперь зовётся <b>{safe(name)}</b>!")
 
 @dp.message(Command("divorce"))
 async def cmd_divorce(message: Message):
@@ -842,7 +891,6 @@ async def cb_divorce(call: CallbackQuery):
         if call.from_user.id not in (mar["user_a"], mar["user_b"]):
             await call.answer("Это не твой брак.")
             return
-
         if action == "divn":
             a, b = sorted((mar["user_a"], mar["user_b"]))
             row = await get_sympathy(call.message.chat.id, a, b)
@@ -851,32 +899,23 @@ async def cb_divorce(call: CallbackQuery):
             await call.message.edit_text("Развод отменён. Но осадочек остался... −5 симпатии.")
             await call.answer("Отмена")
             return
-
         if mar["shared_budget"] == 1 and mar["shared_coins"] > 0:
             half = mar["shared_coins"] // 2
             rem = mar["shared_coins"] - half
             await db.execute("UPDATE users SET coins = coins + ? WHERE user_id=?", (half, mar["user_a"]))
             await db.execute("UPDATE users SET coins = coins + ? WHERE user_id=?", (rem, mar["user_b"]))
-
         await db.execute("UPDATE marriages SET active=0, shared_coins=0 WHERE id=?", (marriage_id,))
         now = int(time.time())
         until = now + 3 * 86400
-        await db.execute(
-            "INSERT OR REPLACE INTO divorce_cooldowns (chat_id, user_id, until_ts) VALUES (?, ?, ?)",
-            (call.message.chat.id, mar["user_a"], until)
-        )
-        await db.execute(
-            "INSERT OR REPLACE INTO divorce_cooldowns (chat_id, user_id, until_ts) VALUES (?, ?, ?)",
-            (call.message.chat.id, mar["user_b"], until)
-        )
+        await db.execute("INSERT OR REPLACE INTO divorce_cooldowns (chat_id, user_id, until_ts) VALUES (?, ?, ?)", (call.message.chat.id, mar["user_a"], until))
+        await db.execute("INSERT OR REPLACE INTO divorce_cooldowns (chat_id, user_id, until_ts) VALUES (?, ?, ?)", (call.message.chat.id, mar["user_b"], until))
         await db.commit()
-
     await call.message.edit_text(
         "💔 Брак расторгнут. Общий бюджет поделён пополам (если был).\nНовый брак в этом чате возможен через 3 дня."
     )
     await call.answer("Развод")
 
-# ------------------ Зачатие / беременность ------------------
+# ------------------ Зачатие / беременность / УЗИ / гендер-пати ------------------
 
 async def check_birth(marriage_id: int, chat_id: int):
     now = int(time.time())
@@ -891,15 +930,12 @@ async def check_birth(marriage_id: int, chat_id: int):
             return None
         if preg["due_at"] > now:
             return preg
-
-        cur = await db.execute("SELECT user_a, user_b FROM marriages WHERE id=?", (marriage_id,))
-        mar = await cur.fetchone()
         await db.execute("UPDATE pregnancies SET born=1 WHERE id=?", (preg["id"],))
         await db.execute("UPDATE marriages SET last_birth_ts=? WHERE id=?", (now, marriage_id))
-
         count = 2 if preg["twins"] else 1
+        created_ids = []
         for _ in range(count):
-            await db.execute(
+            cur = await db.execute(
                 """INSERT INTO children
                    (marriage_id, name, stage, age_days, hunger, energy, happiness, health,
                     skin, hair, clothes, hat, hair_color, hair_light, eye_color, eye_light,
@@ -908,14 +944,37 @@ async def check_birth(marriage_id: int, chat_id: int):
                            '2', '01', '0', '', '#5a3e28', 45, '#3c8bd9', 50, ?, ?)""",
                 (marriage_id, now, now)
             )
+            created_ids.append(cur.lastrowid)
         await db.commit()
-
     await bot.send_message(
         chat_id,
-        "🎉 Пополнение в семье! Родился(ась) малыш" + (" (двойня!)" if count == 2 else "") + "!\n"
-        "Откройте Mini App через /family или кнопку ухода, чтобы выбрать внешность и ухаживать."
+        "🎉 Пополнение в семье! Родился(ась) малыш" + (" (двойня!)" if count == 2 else "") + "!"
     )
+    for cid in created_ids:
+        kb_rows = [
+            [InlineKeyboardButton(text=n, callback_data=f"setn|{cid}|{n}") for n in BABY_NAMES[:3]],
+            [InlineKeyboardButton(text=n, callback_data=f"setn|{cid}|{n}") for n in BABY_NAMES[3:]],
+        ]
+        await bot.send_message(
+            chat_id,
+            "Выбери имя малышу или напиши <code>/name Имя</code>:",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows)
+        )
     return True
+
+def gen_genders(twins: bool) -> str:
+    if twins:
+        return f"{random.choice(['boy','girl'])},{random.choice(['boy','girl'])}"
+    return random.choice(["boy", "girl"])
+
+def genders_text(gender_str: str) -> str:
+    if not gender_str:
+        return "неизвестно"
+    parts = [g.strip() for g in gender_str.split(",") if g.strip()]
+    map_g = {"boy": "👦 мальчик", "girl": "👧 девочка"}
+    if len(parts) == 1:
+        return map_g.get(parts[0], parts[0])
+    return " и ".join(map_g.get(g, g) for g in parts)
 
 @dp.message(Command("child"))
 async def cmd_child(message: Message):
@@ -924,50 +983,37 @@ async def cmd_child(message: Message):
     if not mar:
         await message.answer("Завести ребёнка можно только в браке.")
         return
-
     await check_birth(mar["id"], message.chat.id)
-
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute(
-            "SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1",
-            (mar["id"],)
-        )
+        cur = await db.execute("SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1", (mar["id"],))
         active = await cur.fetchone()
         if active:
-            await message.answer("Вы уже ждёте пополнения! Используй /test или /hospital, чтобы узнать результат.")
+            await message.answer("Вы уже ждёте пополнения! Используй /test, /hospital или /uzy.")
             return
-
         if now - (mar["last_birth_ts"] or 0) < 10 * 86400:
             wait = 10 * 86400 - (now - (mar["last_birth_ts"] or 0))
             await message.answer(f"После родов нужно подождать ещё <b>{wait // 86400 + 1} дн.</b>")
             return
-
         if now - (mar["last_conceive_attempt"] or 0) < 86400:
             wait = 86400 - (now - (mar["last_conceive_attempt"] or 0))
             await message.answer(f"Попытка уже была сегодня. Следующая через <b>{wait // 3600}</b> ч.")
             return
-
         await db.execute("UPDATE marriages SET last_conceive_attempt=? WHERE id=?", (now, mar["id"]))
         await db.commit()
-
     a, b = sorted((mar["user_a"], mar["user_b"]))
     row = await get_sympathy(message.chat.id, a, b)
     score = row[0] if row else 15
     chance = 0.35 + min(0.10, score / 3000)
-    success = random.random() < chance
-
-    if success:
-        twins = random.random() < 0.05
+    if random.random() < chance:
+        twins = 1 if random.random() < 0.05 else 0
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
-                """INSERT INTO pregnancies (marriage_id, chat_id, conceived_at, due_at, known, twins, born)
-                   VALUES (?, ?, ?, ?, 0, ?, 0)""",
-                (mar["id"], message.chat.id, now, now + 14 * 86400, 1 if twins else 0)
+                "INSERT INTO pregnancies (marriage_id, chat_id, conceived_at, due_at, known, twins, born) VALUES (?, ?, ?, ?, 0, ?, 0)",
+                (mar["id"], message.chat.id, now, now + 14 * 86400, twins)
             )
             await db.commit()
-
     await message.answer("🍷 Вы провели вечер вместе...")
 
 @dp.message(Command("test"))
@@ -979,10 +1025,7 @@ async def cmd_test(message: Message):
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute(
-            "SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1",
-            (mar["id"],)
-        )
+        cur = await db.execute("SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1", (mar["id"],))
         preg = await cur.fetchone()
         if not preg:
             await message.answer("Сейчас нет активной беременности.")
@@ -991,12 +1034,10 @@ async def cmd_test(message: Message):
             await message.answer("Ты уже знаешь результат!")
             return
         if preg["test_at"] == 0:
-            ok = await spend_family_coins(message.chat.id, message.from_user.id, 100)
-            if not ok:
+            if not await spend_family_coins(message.chat.id, message.from_user.id, 100):
                 await message.answer("Не хватает 100 монет на тест.")
                 return
-            test_at = now + 1200
-            await db.execute("UPDATE pregnancies SET test_at=? WHERE id=?", (test_at, preg["id"]))
+            await db.execute("UPDATE pregnancies SET test_at=? WHERE id=?", (now + 1200, preg["id"]))
             await db.commit()
             await message.answer("🧪 Тест куплен! Результат придёт через 20 минут (напиши /test снова).")
             return
@@ -1006,7 +1047,6 @@ async def cmd_test(message: Message):
             return
         await db.execute("UPDATE pregnancies SET known=1 WHERE id=?", (preg["id"],))
         await db.commit()
-
     await message.answer("🧪 Тест <b>положительный</b>! В семье ожидается пополнение!")
 
 @dp.message(Command("hospital"))
@@ -1017,10 +1057,7 @@ async def cmd_hospital(message: Message):
         return
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute(
-            "SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1",
-            (mar["id"],)
-        )
+        cur = await db.execute("SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1", (mar["id"],))
         preg = await cur.fetchone()
         if not preg:
             await message.answer("Сейчас нет активной беременности.")
@@ -1028,15 +1065,24 @@ async def cmd_hospital(message: Message):
         if preg["known"] == 1:
             await message.answer("Обследование уже подтвердило беременность!")
             return
-        ok = await spend_family_coins(message.chat.id, message.from_user.id, 300)
-        if not ok:
+        if not await spend_family_coins(message.chat.id, message.from_user.id, 300):
             await message.answer("Не хватает 300 монет на обследование.")
             return
         await db.execute("UPDATE pregnancies SET known=1 WHERE id=?", (preg["id"],))
         await db.commit()
-
     extra = " Двойня!" if preg["twins"] else ""
     await message.answer(f"🏥 Обследование подтвердило беременность!{extra} Срок: 14 дней.")
+
+def pick_uzy_image(stage: int, twins: bool):
+    kind = "twins" if twins else "single"
+    candidates = []
+    for i in range(1, 11):
+        p = f"assets/uzy/uzy_{stage}_{kind}_{i}.jpg"
+        if os.path.exists(p):
+            candidates.append(p)
+    if not candidates:
+        return None
+    return random.choice(candidates)
 
 @dp.message(Command("uzy"))
 async def cmd_uzy(message: Message):
@@ -1047,10 +1093,7 @@ async def cmd_uzy(message: Message):
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute(
-            "SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1",
-            (mar["id"],)
-        )
+        cur = await db.execute("SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1", (mar["id"],))
         preg = await cur.fetchone()
         if not preg:
             await message.answer("Нет активной беременности.")
@@ -1062,27 +1105,193 @@ async def cmd_uzy(message: Message):
             stage, cost = 2, 200
         else:
             stage, cost = 3, 250
-
-        ok = await spend_family_coins(message.chat.id, message.from_user.id, cost)
-        if not ok:
+        if not await spend_family_coins(message.chat.id, message.from_user.id, cost):
             await message.answer(f"Не хватает {cost} монет на УЗИ.")
             return
 
-        if stage == 1:
-            await message.answer("🩺 Первый скрининг: " + ("двойня!" if preg["twins"] else "один малыш."))
-        elif stage == 2:
-            g = preg["gender"] or random.choice(["мальчик", "девочка"])
-            await db.execute("UPDATE pregnancies SET gender=? WHERE id=?", (g, preg["id"]))
-            await db.commit()
-            await message.answer(f"🩺 Второй скрининг: пол — <b>{g}</b>.")
+    img_path = pick_uzy_image(stage, bool(preg["twins"]))
+    if stage == 1:
+        caption = "🩺 Первый скрининг: " + ("двойня! 👶👶" if preg["twins"] else "один малыш 👶")
+        if img_path:
+            await message.answer_photo(photo=FSInputFile(img_path), caption=caption)
         else:
-            await message.answer("🩺 Третий скрининг: малыш сосёт палец и мило улыбается. +5 симпатии.")
-            a, b = sorted((mar["user_a"], mar["user_b"]))
-            row = await get_sympathy(message.chat.id, a, b)
-            base = row[0] if row else 15
-            new_s = min(300, base + 5)
-            await set_sympathy(message.chat.id, a, b, new_s)
-            await check_sympathy_300(message.chat.id, a, b, new_s)
+            await message.answer(caption)
+    elif stage == 2:
+        caption = "🩺 Второй скрининг: малыш подрос!" + (" Двойня!" if preg["twins"] else "")
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔍 Узнать пол сразу", callback_data=f"uzy_g|{preg['id']}")],
+            [InlineKeyboardButton(text="🎀 Гендер-пати 7×7 — 300🪙", callback_data=f"gp_s|{preg['id']}")]
+        ])
+        if img_path:
+            await message.answer_photo(photo=FSInputFile(img_path), caption=caption + "\nКак узнать пол?", reply_markup=kb)
+        else:
+            await message.answer(caption + "\nКак узнать пол?", reply_markup=kb)
+    else:
+        caption = "🩺 Третий скрининг: малыш мило улыбается. +5 симпатии 💗" + (" (двойня!)" if preg["twins"] else "")
+        if img_path:
+            await message.answer_photo(photo=FSInputFile(img_path), caption=caption)
+        else:
+            await message.answer(caption)
+        a, b = sorted((mar["user_a"], mar["user_b"]))
+        row = await get_sympathy(message.chat.id, a, b)
+        base = row[0] if row else 15
+        new_s = min(300, base + 5)
+        await set_sympathy(message.chat.id, a, b, new_s)
+        await check_sympathy_300(message.chat.id, a, b, new_s)
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("uzy_g|"))
+async def cb_uzy_gender(call: CallbackQuery):
+    preg_id = int(call.data.split("|")[1])
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM pregnancies WHERE id=?", (preg_id,))
+        preg = await cur.fetchone()
+        if not preg:
+            await call.answer("Беременность не найдена.", show_alert=True)
+            return
+        g = preg["gender"] or gen_genders(bool(preg["twins"]))
+        await db.execute("UPDATE pregnancies SET gender=?, gender_revealed=1 WHERE id=?", (g, preg_id))
+        await db.commit()
+    await call.answer("Пол определён!")
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await call.message.answer(f"🔍 Результат УЗИ: <b>{genders_text(g)}</b>!")
+
+def build_gp_kb(preg_id: int):
+    state = GENDER_PARTIES.get(preg_id)
+    cells = state["cells"]
+    rows = [[
+        InlineKeyboardButton(text="💙 За мальчика", callback_data=f"gps|{preg_id}|b"),
+        InlineKeyboardButton(text="💗 За девочку", callback_data=f"gps|{preg_id}|p"),
+    ]]
+    for r in range(7):
+        row = []
+        for c in range(7):
+            idx = r * 7 + c
+            val = cells[idx]
+            txt = "⬜" if not val else ("💙" if val == "b" else "💗")
+            row.append(InlineKeyboardButton(text=txt, callback_data=f"gpc|{preg_id}|{idx}"))
+        rows.append(row)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("gp_s|"))
+async def cb_gp_start(call: CallbackQuery):
+    preg_id = int(call.data.split("|")[1])
+    if preg_id in GENDER_PARTIES:
+        await call.answer("Пати уже идёт!", show_alert=True)
+        return
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM pregnancies WHERE id=?", (preg_id,))
+        preg = await cur.fetchone()
+        if not preg:
+            await call.answer("Беременность не найдена.", show_alert=True)
+            return
+        if not await spend_family_coins(call.message.chat.id, call.from_user.id, 300):
+            await call.answer("Не хватает 300 монет на гендер-пати!", show_alert=True)
+            return
+        g = preg["gender"] or gen_genders(bool(preg["twins"]))
+        await db.execute("UPDATE pregnancies SET gender=? WHERE id=?", (g, preg_id))
+        await db.commit()
+
+    GENDER_PARTIES[preg_id] = {
+        "chat_id": call.message.chat.id,
+        "cells": [""] * 49,
+        "colors": {},
+        "end_ts": int(time.time()) + 120,
+        "genders": g,
+        "twins": bool(preg["twins"]),
+    }
+    kb = build_gp_kb(preg_id)
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    msg = await call.message.answer(
+        "🎀 <b>Гендер-пати!</b>\nВыберите цвет (💙/💗) и нажимайте на пустые клетки. Время: 2 минуты!",
+        reply_markup=kb
+    )
+    GENDER_PARTIES[preg_id]["message_id"] = msg.message_id
+    asyncio.create_task(finalize_gender_party(preg_id, msg))
+    await call.answer("Пати началась!")
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("gps|"))
+async def cb_gp_switch(call: CallbackQuery):
+    parts = call.data.split("|")
+    preg_id, col = int(parts[1]), parts[2]
+    state = GENDER_PARTIES.get(preg_id)
+    if not state:
+        await call.answer("Пати уже завершена.")
+        return
+    state["colors"][call.from_user.id] = col
+    await call.answer("Выбрано: 💙" if col == "b" else "Выбрано: 💗")
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("gpc|"))
+async def cb_gp_cell(call: CallbackQuery):
+    parts = call.data.split("|")
+    preg_id, idx = int(parts[1]), int(parts[2])
+    state = GENDER_PARTIES.get(preg_id)
+    if not state:
+        await call.answer("Пати завершена.")
+        return
+    if state["cells"][idx]:
+        await call.answer("Клетка уже занята!")
+        return
+    col = state["colors"].get(call.from_user.id, "b")
+    state["cells"][idx] = col
+    try:
+        await call.message.edit_reply_markup(reply_markup=build_gp_kb(preg_id))
+    except Exception:
+        pass
+    await call.answer()
+
+async def finalize_gender_party(preg_id: int, message: Message):
+    await asyncio.sleep(120)
+    state = GENDER_PARTIES.pop(preg_id, None)
+    if not state:
+        return
+    genders = state["genders"].split(",")
+    twins = state["twins"]
+    if not twins:
+        col = "b" if genders[0] == "boy" else "p"
+        final_cells = [col] * 49
+        result_text = "👦 Мальчик!" if col == "b" else "👧 Девочка!"
+    else:
+        g1, g2 = genders[0], genders[1] if len(genders) > 1 else genders[0]
+        if g1 == g2:
+            col = "b" if g1 == "boy" else "p"
+            final_cells = [col] * 49
+            result_text = "👦👦 Два мальчика!" if col == "b" else "👧👧 Две девочки!"
+        else:
+            final_cells = ["b" if ((r + c) % 2 == 0) else "p" for r in range(7) for c in range(7)]
+            result_text = "👦👧 Мальчик и девочка! (шахматка)"
+    final_kb_rows = []
+    for r in range(7):
+        row = []
+        for c in range(7):
+            val = final_cells[r * 7 + c]
+            row.append(InlineKeyboardButton(text="💙" if val == "b" else "💗", callback_data="gp_done"))
+        final_kb_rows.append(row)
+    try:
+        await message.edit_text(
+            f"🎊 <b>Итог гендер-пати: {result_text}</b>",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=final_kb_rows)
+        )
+    except Exception:
+        try:
+            await message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass
+    try:
+        await message.answer(f"🎊 Гендер-пати завершена! {result_text}")
+    except Exception:
+        pass
+
+@dp.callback_query(lambda c: c.data == "gp_done")
+async def cb_gp_done(call: CallbackQuery):
+    await call.answer("Пати завершена")
 
 @dp.message(Command("courses"))
 async def cmd_courses(message: Message):
@@ -1093,10 +1302,7 @@ async def cmd_courses(message: Message):
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute(
-            "SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1",
-            (mar["id"],)
-        )
+        cur = await db.execute("SELECT * FROM pregnancies WHERE marriage_id=? AND born=0 ORDER BY id DESC LIMIT 1", (mar["id"],))
         preg = await cur.fetchone()
         if not preg:
             await message.answer("Курсы только для беременных пар.")
@@ -1104,16 +1310,11 @@ async def cmd_courses(message: Message):
         if now - (preg["last_course_ts"] or 0) < 86400:
             await message.answer("Сегодня курсы уже пройдены.")
             return
-        ok = await spend_family_coins(message.chat.id, message.from_user.id, 100)
-        if not ok:
+        if not await spend_family_coins(message.chat.id, message.from_user.id, 100):
             await message.answer("Не хватает 100 монет на курсы.")
             return
-        await db.execute(
-            "UPDATE pregnancies SET last_course_ts=?, courses_done=courses_done+1 WHERE id=?",
-            (now, preg["id"])
-        )
+        await db.execute("UPDATE pregnancies SET last_course_ts=?, courses_done=courses_done+1 WHERE id=?", (now, preg["id"]))
         await db.commit()
-
     a, b = sorted((mar["user_a"], mar["user_b"]))
     row = await get_sympathy(message.chat.id, a, b)
     base = row[0] if row else 15
@@ -1144,11 +1345,7 @@ async def cmd_event(message: Message):
             await db.execute("UPDATE users SET work_blocked_date=? WHERE user_id=?", (today_str(), message.from_user.id))
         await db.execute("UPDATE users SET last_event_ts=? WHERE user_id=?", (now, message.from_user.id))
         await db.commit()
-    msg = text.format(
-        user=safe(message.from_user.first_name),
-        partner="супруг(а)", child="ребёнок",
-        amount=abs(amount), delta=abs(amount)
-    )
+    msg = text.format(user=safe(message.from_user.first_name), partner="супруг(а)", child="ребёнок", amount=abs(amount), delta=abs(amount))
     await message.answer(f"🎲 {msg}\n{fmt_coins(new_coins)}")
 
 # ------------------ API для Mini App (ребёнок) ------------------
@@ -1156,17 +1353,11 @@ async def cmd_event(message: Message):
 async def get_parent_and_child(chat_id: int, user_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute(
-            "SELECT * FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
-            (chat_id, user_id, user_id)
-        )
+        cur = await db.execute("SELECT * FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)", (chat_id, user_id, user_id))
         marriage = await cur.fetchone()
         if not marriage:
             return None, None
-        cur = await db.execute(
-            "SELECT * FROM children WHERE marriage_id=? AND taken_by_service=0 ORDER BY id DESC LIMIT 1",
-            (marriage["id"],)
-        )
+        cur = await db.execute("SELECT * FROM children WHERE marriage_id=? AND taken_by_service=0 ORDER BY id DESC LIMIT 1", (marriage["id"],))
         child = await cur.fetchone()
         return dict(marriage), dict(child) if child else None
 
@@ -1209,7 +1400,6 @@ async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
     await check_birth(marriage["id"], chat_id)
     child, unlocks = res
     now = int(time.time())
-
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (user_id,))
@@ -1219,9 +1409,7 @@ async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
         cur = await db.execute("SELECT coins FROM users WHERE user_id=?", (spouse_id,))
         row_s = await cur.fetchone()
         spouse_coins = row_s["coins"] if row_s else 0
-
     coins_display = marriage["shared_coins"] if marriage["shared_budget"] == 1 else personal_coins
-
     unlocked_clothes = ["0"]
     unlocked_hats = []
     for t, i in unlocks:
@@ -1229,25 +1417,14 @@ async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
             unlocked_clothes.append(str(i))
         elif t == "hat":
             unlocked_hats.append(str(i))
-
-    is_sad = (
-        child["hunger"] < 25 or child["energy"] < 25 or
-        child["happiness"] < 25 or child["health"] < 25
-    )
+    is_sad = child["hunger"] < 25 or child["energy"] < 25 or child["happiness"] < 25 or child["health"] < 25
     return {
         "ok": True,
         "child": {
-            "id": child["id"],
-            "name": child["name"],
-            "age_days": child["age_days"],
-            "hunger": child["hunger"],
-            "energy": child["energy"],
-            "happiness": child["happiness"],
-            "health": child["health"],
-            "skin": str(child["skin"]),
-            "hair": str(child["hair"]),
-            "clothes": str(child["clothes"] or "0"),
-            "hat": str(child["hat"] or ""),
+            "id": child["id"], "name": child["name"], "age_days": child["age_days"],
+            "hunger": child["hunger"], "energy": child["energy"], "happiness": child["happiness"], "health": child["health"],
+            "skin": str(child["skin"]), "hair": str(child["hair"]),
+            "clothes": str(child["clothes"] or "0"), "hat": str(child["hat"] or ""),
             "hair_color": child["hair_color"] or "#5a3e28",
             "hair_light": child["hair_light"] if child["hair_light"] is not None else 45,
             "eye_color": child["eye_color"] or "#3c8bd9",
@@ -1261,11 +1438,9 @@ async def api_child(chat_id: int = Query(...), user_id: int = Query(...)):
                 "doctor": max(0, 21600 - (now - (child["last_doctor_ts"] or 0))),
             }
         },
-        "coins_user": coins_display,
-        "coins_spouse": spouse_coins,
+        "coins_user": coins_display, "coins_spouse": spouse_coins,
         "shared_budget": bool(marriage["shared_budget"]),
-        "unlocked_clothes": unlocked_clothes,
-        "unlocked_hats": unlocked_hats,
+        "unlocked_clothes": unlocked_clothes, "unlocked_hats": unlocked_hats,
     }
 
 async def deduct_family_coins(chat_id: int, user_id: int, amount: int) -> bool:
@@ -1376,8 +1551,7 @@ async def api_child_customize(req: CustomizeReq):
     skin = str(req.skin) if str(req.skin) in {"1", "2", "3", "4"} else "2"
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            """UPDATE children SET skin=?, hair=?, clothes=?, hat=?,
-               hair_color=?, hair_light=?, eye_color=?, eye_light=? WHERE id=?""",
+            "UPDATE children SET skin=?, hair=?, clothes=?, hat=?, hair_color=?, hair_light=?, eye_color=?, eye_light=? WHERE id=?",
             (skin, str(req.hair), str(req.clothes), str(req.hat),
              req.hair_color, int(req.hair_light), req.eye_color, int(req.eye_light), child["id"])
         )
@@ -1405,8 +1579,7 @@ async def api_child_buy(req: BuyReq):
     already = any(t == item_type and str(i) == item_id for t, i in unlocks)
     if already:
         return {"ok": True}
-    cost = 10
-    if not await deduct_family_coins(req.chat_id, req.user_id, cost):
+    if not await deduct_family_coins(req.chat_id, req.user_id, 10):
         return JSONResponse({"ok": False, "error": "no_coins"}, status_code=400)
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
@@ -1416,7 +1589,7 @@ async def api_child_buy(req: BuyReq):
         await db.commit()
     return {"ok": True}
 
-# ------------------ ТЕСТОВЫЕ КОМАНДЫ ------------------
+# ------------------ Тестовые команды ------------------
 
 @dp.message(Command("test_coins"))
 async def cmd_test_coins(message: Message):
@@ -1437,10 +1610,7 @@ async def cmd_test_marry(message: Message):
             partner_id = message.reply_to_message.from_user.id
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(
-            "UPDATE marriages SET active=0 WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
-            (message.chat.id, message.from_user.id, message.from_user.id)
-        )
+        await db.execute("UPDATE marriages SET active=0 WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)", (message.chat.id, message.from_user.id, message.from_user.id))
         cur = await db.execute(
             "INSERT INTO marriages (chat_id, user_a, user_b, tier, shared_budget, budget_chosen, active, created_at) VALUES (?, ?, ?, 700, 1, 1, 1, ?)",
             (message.chat.id, message.from_user.id, partner_id, now)
@@ -1475,16 +1645,25 @@ async def cmd_test_pregnant(message: Message):
     if not mar:
         await message.answer("Сначала /test_marry")
         return
+    args = (message.text or "").split()[1:]
+    days = 0
+    twins = 0
+    for a in args:
+        if a.isdigit():
+            days = int(a)
+        elif a.lower() in ("twins", "двойня"):
+            twins = 1
     now = int(time.time())
+    conceived = now - days * 86400
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("UPDATE pregnancies SET born=1 WHERE marriage_id=? AND born=0", (mar["id"],))
         cur = await db.execute(
-            "INSERT INTO pregnancies (marriage_id, chat_id, conceived_at, due_at, known, test_at, twins, born) VALUES (?, ?, ?, ?, 0, 0, 0, 0)",
-            (mar["id"], message.chat.id, now, now + 14 * 86400)
+            "INSERT INTO pregnancies (marriage_id, chat_id, conceived_at, due_at, known, test_at, twins, born) VALUES (?, ?, ?, ?, 0, 0, ?, 0)",
+            (mar["id"], message.chat.id, conceived, conceived + 14 * 86400, twins)
         )
         pid = cur.lastrowid
         await db.commit()
-    await message.answer(f"🤰 Тестовая беременность создана (ID {pid}). Доступны /test, /hospital, /uzy, /courses, /test_birth")
+    await message.answer(f"🤰 Тестовая беременность создана (ID {pid}, день {(now - conceived)//86400 + 1}, двойня: {'да' if twins else 'нет'}).")
 
 @dp.message(Command("test_birth"))
 async def cmd_test_birth(message: Message):
@@ -1504,10 +1683,7 @@ async def cmd_test_cd(message: Message):
         await db.execute("DELETE FROM divorce_cooldowns WHERE chat_id=?", (message.chat.id,))
         await db.execute("UPDATE marriages SET last_conceive_attempt=0, last_birth_ts=0 WHERE chat_id=?", (message.chat.id,))
         await db.execute("UPDATE users SET last_event_ts=0, last_bonus_ts=0 WHERE user_id=?", (message.from_user.id,))
-        await db.execute(
-            "UPDATE children SET last_feed_ts=0, last_sleep_ts=0, last_play_ts=0, last_walk_ts=0, last_doctor_ts=0 WHERE marriage_id IN (SELECT id FROM marriages WHERE chat_id=?)",
-            (message.chat.id,)
-        )
+        await db.execute("UPDATE children SET last_feed_ts=0, last_sleep_ts=0, last_play_ts=0, last_walk_ts=0, last_doctor_ts=0 WHERE marriage_id IN (SELECT id FROM marriages WHERE chat_id=?)", (message.chat.id,))
         await db.commit()
     await message.answer("⏱ Все кулдауны сброшены!")
 
@@ -1535,11 +1711,7 @@ async def cmd_test_child(message: Message):
         if message.reply_to_message.from_user.id != message.from_user.id:
             partner_id = message.reply_to_message.from_user.id
     child_id, marriage_id = await get_or_create_test_child(message.chat.id, message.from_user.id, partner_id)
-    url = f"{WEBAPP_BASE_URL}?chat_id={message.chat.id}"
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="👶 Уход за ребёнком", web_app=WebAppInfo(url=url))
-    ]])
-    await message.answer(f"👶 Тестовый ребёнок готов (ID {child_id}).", reply_markup=kb)
+    await send_with_child_button(message, f"👶 Тестовый ребёнок готов (ID {child_id}).", message.chat.id)
 
 # ------------------ Инфраструктура ------------------
 

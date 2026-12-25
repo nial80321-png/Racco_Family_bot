@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS pregnancies (
     test_at INTEGER DEFAULT 0,
     twins INTEGER DEFAULT 0,
     gender TEXT DEFAULT '',
+    gender_revealed INTEGER DEFAULT 0,
+    uzy_done TEXT DEFAULT '',
     last_course_ts INTEGER DEFAULT 0,
     courses_done INTEGER DEFAULT 0,
     born INTEGER DEFAULT 0
@@ -124,12 +126,13 @@ CREATE TABLE IF NOT EXISTS dates_log (
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
         await db.executescript(SCHEMA)
-        # Мягкие миграции, если таблицы уже были созданы ранее
         alters = [
             ("marriages", "shared_coins", "INTEGER DEFAULT 0"),
             ("marriages", "budget_chosen", "INTEGER DEFAULT 1"),
             ("marriages", "last_conceive_attempt", "INTEGER DEFAULT 0"),
             ("marriages", "last_birth_ts", "INTEGER DEFAULT 0"),
+            ("pregnancies", "gender_revealed", "INTEGER DEFAULT 0"),
+            ("pregnancies", "uzy_done", "TEXT DEFAULT ''"),
             ("children", "hat", "TEXT DEFAULT ''"),
             ("children", "hair_color", "TEXT DEFAULT '#5a3e28'"),
             ("children", "hair_light", "INTEGER DEFAULT 45"),
@@ -261,7 +264,6 @@ async def get_active_marriage(chat_id: int, user_id: int):
         return await cur.fetchone()
 
 async def get_or_create_test_child(chat_id: int, user_id: int, partner_id: int = None):
-    """Оставлено для совместимости со старыми вызовами"""
     now = int(time.time())
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
