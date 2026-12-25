@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Ребёнок — Семейные интриги</title>
+<title>Семейные интриги</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root { --eye-y: 29%; }
@@ -19,10 +19,50 @@
     position: relative; width: 100%; height: 100%;
     display: flex; flex-direction: column; align-items: center;
   }
+
+  /* Верхняя навигация вкладок */
+  .top-tabs {
+    width: 100%;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 6px; padding: 6px 10px 2px;
+    z-index: 30;
+  }
+  .tab-btn {
+    border: 1px solid #decbb4; border-radius: 12px;
+    background: rgba(255,250,242,.75); color: #8a7560;
+    padding: 8px 6px; font-size: 13px; font-weight: 700;
+    cursor: pointer; text-align: center;
+  }
+  .tab-btn.active {
+    background: #fffaf2; color: #5b4636;
+    box-shadow: inset 0 0 0 1.5px #e3a878, 0 2px 8px rgba(120,90,60,.12);
+  }
+
+  /* Вкладка Дети */
   .stage-wrap {
     position: relative; width: 100%; flex: 1 1 auto; min-height: 0;
     overflow: hidden; background: transparent;
   }
+  .stage-wrap.hidden, .work-wrap.hidden { display: none; }
+
+  .child-pills {
+    position: absolute;
+    top: calc(4px + env(safe-area-inset-top));
+    left: 10px; right: 10px;
+    display: flex; gap: 6px; overflow-x: auto;
+    z-index: 22; padding-bottom: 2px;
+  }
+  .child-pills.hidden { display: none; }
+  .child-pill {
+    border: 1px solid #dfc6a8; background: rgba(255,250,242,.95);
+    color: #5b4636; border-radius: 999px; padding: 5px 10px;
+    font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+    flex-shrink: 0;
+  }
+  .child-pill.active {
+    background: #ffe4c9; box-shadow: inset 0 0 0 1.5px #e3a878;
+  }
+
   .stage {
     position: absolute; inset: 0; width: 100%; height: 100%;
   }
@@ -59,16 +99,14 @@
     border-radius: 14px;
     border: 1px solid rgba(214, 190, 160, 0.65);
     box-shadow: 0 3px 10px rgba(120, 90, 60, 0.14);
+    transition: top .15s;
   }
-  .ring-item {
-    position: relative; display: flex; flex-direction: column; align-items: center;
-    cursor: pointer;
-  }
+  .rings-bar.with-pills { top: calc(38px + env(safe-area-inset-top)); }
+  .ring-item { position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
   .ring-wrap {
     position: relative; width: 46px; height: 46px;
     display: flex; align-items: center; justify-content: center;
-    border-radius: 50%;
-    background: rgba(255, 250, 242, 0.9);
+    border-radius: 50%; background: rgba(255, 250, 242, 0.9);
   }
   .ring-svg { transform: rotate(-90deg); width: 46px; height: 46px; }
   .ring-bg { fill: none; stroke: #e6d8c5; stroke-width: 5; }
@@ -84,12 +122,7 @@
   .ring-wrap.show-val .ring-popup { opacity: 1; transform: translate(-50%, 0); }
   .ring-item.low .ring-wrap { animation: pulse 1s infinite; }
   .ring-item.low .ring-popup { color: #ffd2d2; border-color: rgba(255,92,92,.6); }
-  .ring-label {
-    font-size: 9px;
-    color: #6b5440;
-    margin-top: 1px;
-    font-weight: 600;
-  }
+  .ring-label { font-size: 9px; color: #6b5440; margin-top: 1px; font-weight: 600; }
   @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
 
   .bottom-panel {
@@ -104,9 +137,7 @@
     font-size: 12px; color: #7c6652; padding: 0 4px;
   }
   .coins-row b { color: #4a3728; }
-  .care-row {
-    display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
-  }
+  .care-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
   .care-btn {
     background: #fffaf2; border: 1px solid #e3d3be; border-radius: 12px;
     padding: 7px 1px; display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -123,9 +154,8 @@
   }
   .care-btn .price { font-size: 8.5px; color: #9a7f65; }
 
-  .wardrobe-ui {
-    position: absolute; inset: 0; z-index: 40; pointer-events: none;
-  }
+  /* Гардероб */
+  .wardrobe-ui { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
   .wardrobe-ui.hidden { display: none; }
   .w-arrow {
     position: absolute; top: 50%; transform: translateY(-50%);
@@ -165,20 +195,15 @@
     box-shadow: 0 6px 18px rgba(120, 90, 60, 0.18);
   }
   .w-color-panel.hidden { display: none; }
-  .w-color-row {
-    display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5b4636;
-  }
+  .w-color-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5b4636; }
   .w-color-row span { width: 62px; flex-shrink: 0; color: #8a7560; }
   .w-color-row input[type="range"] { flex: 1; accent-color: #e3955f; min-width: 0; }
   .w-pick { width: 48px; height: 32px; border: none; background: transparent; padding: 0; cursor: pointer; }
-
   .w-color-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
   .w-color-done {
     background: #ffe4c9; border: 1px solid #dfb087; color: #5b4636;
     border-radius: 10px; padding: 6px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;
   }
-  .w-color-done:active { transform: scale(.96); }
-
   .w-check {
     position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
     width: 64px; height: 64px; border-radius: 50%;
@@ -186,16 +211,64 @@
     display: flex; align-items: center; justify-content: center; cursor: pointer;
     pointer-events: auto; z-index: 50; box-shadow: 0 4px 16px rgba(100, 170, 110, 0.35);
   }
-  .w-check:active { transform: translateX(-50%) scale(.94); }
-
   .w-price-tag {
     position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
     background: rgba(255, 247, 232, 0.97); border: 1px solid #e0b878; color: #a65e12;
     padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
     pointer-events: none; z-index: 48;
-    box-shadow: 0 3px 10px rgba(120, 90, 60, 0.15);
   }
   .w-price-tag.hidden { display: none; }
+
+  /* Вкладка Работа */
+  .work-wrap {
+    width: 100%; flex: 1 1 auto; overflow-y: auto;
+    padding: 10px 12px calc(14px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .work-card {
+    background: rgba(255,250,242,.95); border: 1px solid #e0cfb8;
+    border-radius: 16px; padding: 12px;
+  }
+  .work-title { font-size: 15px; font-weight: 800; margin-bottom: 8px; color: #4a3728; }
+  .job-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .job-btn {
+    background: #fffaf2; border: 1px solid #e3d3be; border-radius: 14px;
+    padding: 12px 8px; text-align: center; cursor: pointer; color: #5b4636;
+    font-weight: 700; font-size: 13px; box-shadow: 0 2px 0 rgba(190,165,135,.3);
+  }
+  .job-btn:active { transform: translateY(1px); }
+  .job-btn small { display: block; font-weight: 500; color: #9a7f65; font-size: 10.5px; margin-top: 2px; }
+
+  /* Мини-игра Кассир */
+  .cashier-box { display: flex; flex-direction: column; gap: 8px; }
+  .c-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .c-change {
+    background: #f8efe2; border: 1px solid #e5d3bb; border-radius: 12px;
+    padding: 8px; text-align: center;
+  }
+  .c-change-val { font-size: 26px; font-weight: 800; color: #3f8f4c; }
+  .c-bills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .c-coins { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 65%; margin: 0 auto; }
+  .money-btn {
+    border: none; border-radius: 10px; padding: 10px 4px; font-weight: 800; font-size: 15px;
+    cursor: pointer; color: #1b1b1b; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18);
+  }
+  .money-btn:active { transform: translateY(2px); box-shadow: none; }
+  .bill-1 { background: #c9eccf; } .bill-5 { background: #b9dcf2; } .bill-10 { background: #f7b6c2; }
+  .bill-20 { background: #cbb8f2; } .bill-50 { background: #ffc2ad; } .bill-100 { background: #f6e4a8; }
+  .coin-25 { background: #c7d0dc; border-radius: 50%; width: 58px; height: 58px; margin: 0 auto; padding: 0; }
+  .coin-50 { background: #ffd86b; border-radius: 50%; width: 58px; height: 58px; margin: 0 auto; padding: 0; }
+  .c-ctrl { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 6px; }
+  .ctrl-btn { border: none; border-radius: 12px; padding: 12px 6px; font-weight: 800; font-size: 14px; color: #fff; cursor: pointer; }
+  .undo { background: #6b85c9; } .enter { background: #6ec979; color: #0d2a12; } .clear { background: #e67878; }
+  .start-shift-btn {
+    width: 100%; border: none; border-radius: 14px; padding: 13px;
+    font-size: 15px; font-weight: 800; background: #ffb020; color: #201500; cursor: pointer;
+  }
+  .back-btn {
+    background: #efe2d0; border: 1px solid #d9c6ae; color: #5b4636;
+    border-radius: 10px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
 
   .toast {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.95);
@@ -207,16 +280,24 @@
   .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   .loading {
     position: fixed; inset: 0; background: #f6ede0; display: flex; align-items: center;
-    justify-content: center; z-index: 200; font-size: 15px; color: #6b5542; text-align: center;
-    padding: 20px;
+    justify-content: center; z-index: 200; font-size: 15px; color: #6b5542; text-align: center; padding: 20px;
   }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<div class="loading" id="loading">Загружаем малыша...</div>
+<div class="loading" id="loading">Загружаем...</div>
 
 <div id="app" style="display:none;">
-  <div class="stage-wrap">
+  <!-- Переключатель вкладок -->
+  <div class="top-tabs" id="topTabs">
+    <button class="tab-btn active" data-tab="children">👶 Дети</button>
+    <button class="tab-btn" data-tab="work">💼 Работа</button>
+  </div>
+
+  <!-- ================= ВКЛАДКА ДЕТИ ================= -->
+  <div class="stage-wrap" id="childrenTab">
+    <div class="child-pills hidden" id="childPills"></div>
     <div class="rings-bar" id="ringsBar"></div>
 
     <div class="stage" id="stage">
@@ -234,37 +315,24 @@
 
     <div class="wardrobe-ui hidden" id="wardrobeUi">
       <div class="w-price-tag hidden" id="wPriceTag">10 🪙</div>
-
       <button class="w-arrow w-left" id="wPrev">◀</button>
       <button class="w-arrow w-right" id="wNext">▶</button>
 
       <div class="w-color-panel hidden" id="wColorPanel">
-        <div class="w-color-row">
-          <span>Оттенок</span>
-          <input type="range" id="wHue" min="0" max="360" value="32">
-        </div>
-        <div class="w-color-row">
-          <span>Яркость</span>
-          <input type="range" id="wLight" min="2" max="95" value="45">
-        </div>
-        <div class="w-color-row">
-          <span>Палитра</span>
-          <input type="color" id="wColorPick" value="#5a3e28" class="w-pick">
-        </div>
-        <div class="w-color-actions">
-          <button class="w-color-done" id="wColorDone">✓ Готово</button>
-        </div>
+        <div class="w-color-row"><span>Оттенок</span><input type="range" id="wHue" min="0" max="360" value="32"></div>
+        <div class="w-color-row"><span>Яркость</span><input type="range" id="wLight" min="2" max="95" value="45"></div>
+        <div class="w-color-row"><span>Палитра</span><input type="color" id="wColorPick" value="#5a3e28" class="w-pick"></div>
+        <div class="w-color-actions"><button class="w-color-done" id="wColorDone">✓ Готово</button></div>
       </div>
 
       <div class="w-categories" id="wCategories">
-        <button class="w-cat-btn active" data-cat="skin" title="Кожа">🎨</button>
-        <button class="w-cat-btn" data-cat="hair" title="Причёска">💇</button>
-        <button class="w-cat-btn" data-cat="hairColor" title="Цвет волос">🖌️</button>
-        <button class="w-cat-btn" data-cat="eyeColor" title="Цвет глаз">👁️</button>
-        <button class="w-cat-btn" data-cat="clothes" title="Одежда">👕</button>
-        <button class="w-cat-btn" data-cat="hat" title="Шапка">🧢</button>
+        <button class="w-cat-btn active" data-cat="skin">🎨</button>
+        <button class="w-cat-btn" data-cat="hair">💇</button>
+        <button class="w-cat-btn" data-cat="hairColor">🖌️</button>
+        <button class="w-cat-btn" data-cat="eyeColor">👁️</button>
+        <button class="w-cat-btn" data-cat="clothes">👕</button>
+        <button class="w-cat-btn" data-cat="hat">🧢</button>
       </div>
-
       <button class="w-check" id="wCheck">✓</button>
     </div>
   </div>
@@ -282,21 +350,17 @@
           <path fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M22 23h20c2 3 4 5 4 9v23a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V32c0-4 2-6 4-9z"/>
           <path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M22 35h9M22 43h9M22 51h9"/>
         </svg>
-        <span>Покормить</span>
-        <span class="price">30🪙</span>
+        <span>Покормить</span><span class="price">30🪙</span>
         <span class="cd" id="cd-feed" style="display:none;"></span>
       </button>
-
       <button class="care-btn" data-action="sleep">
         <svg viewBox="0 0 64 64">
           <path fill="currentColor" d="M27 8a27 27 0 1 0 29 36A22 22 0 0 1 27 8z"/>
           <path fill="currentColor" d="M44 5l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
           <path fill="currentColor" d="M56 27l1.8 4.7 4.7 1.8-4.7 1.8L56 40l-1.8-4.7-4.7-1.8 4.7-1.8z"/>
         </svg>
-        <span>Сон</span>
-        <span class="cd" id="cd-sleep" style="display:none;"></span>
+        <span>Сон</span><span class="cd" id="cd-sleep" style="display:none;"></span>
       </button>
-
       <button class="care-btn" data-action="play">
         <svg viewBox="0 0 64 64">
           <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
@@ -305,33 +369,78 @@
           </g>
           <path fill="currentColor" d="M32 21l3.2 7.3 7.8.7-5.9 5.2 1.8 7.8-6.9-4.1-6.9 4.1 1.8-7.8-5.9-5.2 7.8-.7z"/>
         </svg>
-        <span>Поиграть</span>
-        <span class="cd" id="cd-play" style="display:none;"></span>
+        <span>Поиграть</span><span class="cd" id="cd-play" style="display:none;"></span>
       </button>
-
       <button class="care-btn" data-action="walk">
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" d="M12 2.5l4.8 5.7h-2.8l3.8 4.8h-3.8l2.6 3.5h-4.6v4a1 1 0 0 1-2 0v-4H5.4l2.6-3.5H4.2l3.8-4.8H5.2L12 2.5z"/>
         </svg>
-        <span>Прогулка</span>
-        <span class="cd" id="cd-walk" style="display:none;"></span>
+        <span>Прогулка</span><span class="cd" id="cd-walk" style="display:none;"></span>
       </button>
-
       <button class="care-btn" data-action="doctor">
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" d="M9 3h6a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2zm0 2v2h6V5H9zm3 4a1 1 0 0 0-1 1v2h-2a1 1 0 1 0 0 2h2v2a1 1 0 1 0 2 0v-2h2a1 1 0 1 0 0-2h-2v-2a1 1 0 0 0-1-1z"/>
         </svg>
-        <span>Врач</span>
-        <span class="price">120🪙</span>
+        <span>Врач</span><span class="price">120🪙</span>
         <span class="cd" id="cd-doctor" style="display:none;"></span>
       </button>
-
       <button class="care-btn" id="btnWardrobe">
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l6.5 3.75a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2v-6.52a2 2 0 0 1 1-1.73L11 7V5.73A2 2 0 0 1 12 2z"/>
         </svg>
         <span>Гардероб</span>
       </button>
+    </div>
+  </div>
+
+  <!-- ================= ВКЛАДКА РАБОТА ================= -->
+  <div class="work-wrap hidden" id="workTab">
+    <div class="work-card" id="jobSelectCard">
+      <div class="work-title">💼 Выбери работу</div>
+      <div class="job-grid">
+        <button class="job-btn" data-job="cashier">💳 Кассир<small>выдача сдачи · работает</small></button>
+        <button class="job-btn" data-job="fastfood">🍔 Фастфуд<small>скоро</small></button>
+        <button class="job-btn" data-job="taxi">🚕 Таксист<small>скоро</small></button>
+        <button class="job-btn" data-job="coder">💻 Программист<small>скоро</small></button>
+      </div>
+    </div>
+
+    <div class="work-card hidden" id="cashierCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div class="work-title" style="margin:0;">💳 Кассир — выдача сдачи</div>
+        <button class="back-btn" id="cashierBack">← Назад</button>
+      </div>
+      <div class="cashier-box" id="cashierBox">
+        <div class="c-top">
+          <div id="cHearts">❤️❤️❤️</div>
+          <div>Обслужено: <b id="cServed">0</b></div>
+          <div id="cTimer">01:30</div>
+        </div>
+        <div class="c-change">
+          <div style="font-size:11px;color:#9a7f65;">ВЫДАЙТЕ СДАЧУ</div>
+          <div class="c-change-val" id="cTarget">0</div>
+          <div style="font-size:11px;color:#9a7f65;">Выдано: <b id="cGiven">0</b> · Осталось: <b id="cRemain">0</b></div>
+        </div>
+        <div class="c-bills">
+          <button class="money-btn bill-1" data-val="1">1</button>
+          <button class="money-btn bill-5" data-val="5">5</button>
+          <button class="money-btn bill-10" data-val="10">10</button>
+          <button class="money-btn bill-20" data-val="20">20</button>
+          <button class="money-btn bill-50" data-val="50">50</button>
+          <button class="money-btn bill-100" data-val="100">100</button>
+        </div>
+        <div class="c-coins">
+          <button class="money-btn coin-25" data-val="25">25</button>
+          <button class="money-btn coin-50" data-val="50">50</button>
+        </div>
+        <div class="c-ctrl">
+          <button class="ctrl-btn undo" id="cUndo">↩</button>
+          <button class="ctrl-btn enter" id="cEnter">ENTER</button>
+          <button class="ctrl-btn clear" id="cClear">C</button>
+        </div>
+        <div id="cResult" style="text-align:center;font-size:12px;color:#7c6652;min-height:32px;">Нажми «Начать смену»</div>
+        <button class="start-shift-btn" id="cStart">▶ Начать смену</button>
+      </div>
     </div>
   </div>
 </div>
@@ -346,9 +455,7 @@
   const qs = new URLSearchParams(location.search);
   let chatId = Number(qs.get("chat_id") || 0);
   const startParam = tg.initDataUnsafe?.start_param || "";
-  if (!chatId && startParam.startsWith("child_")) {
-    chatId = Number(startParam.slice(6));
-  }
+  if (!chatId && startParam.startsWith("child_")) chatId = Number(startParam.slice(6));
   const userId = Number(qs.get("user_id") || tg.initDataUnsafe?.user?.id || 0);
 
   const BASE = '/assets/infant/0-6/';
@@ -356,6 +463,8 @@
   const CLOTHES = Array.from({length: 8}, (_, i) => String(i));
   const HATS = ['', ...Array.from({length: 11}, (_, i) => String(i + 1))];
 
+  let childrenList = [];
+  let activeChildId = 0;
   let child = null;
   let unlockedClothes = new Set(['0']);
   let unlockedHats = new Set();
@@ -407,16 +516,6 @@
     el.classList.add('show');
     clearTimeout(el._t);
     el._t = setTimeout(() => el.classList.remove('show'), 2200);
-  }
-
-  function isItemLocked(type, id) {
-    if (type === 'clothes') {
-      return String(id) !== '0' && !unlockedClothes.has(String(id));
-    }
-    if (type === 'hat') {
-      return String(id) !== '' && !unlockedHats.has(String(id));
-    }
-    return false;
   }
 
   function hexToHsl(hex) {
@@ -492,14 +591,37 @@
       const localDiff = (hsl.l - 0.55) * 0.9;
       const newL = Math.max(0, Math.min(1, target.l + localDiff));
       const rgb = hslToRgb(target.h/360, target.s, newL);
-      od[i] = Math.round(rgb[0]*255);
-      od[i+1] = Math.round(rgb[1]*255);
-      od[i+2] = Math.round(rgb[2]*255);
+      od[i] = Math.round(rgb[0]*255); od[i+1] = Math.round(rgb[1]*255); od[i+2] = Math.round(rgb[2]*255);
     }
     ctx.putImageData(out, 0, 0);
     const url = canvas.toDataURL('image/png');
     tintedCache[key] = url;
     return url;
+  }
+
+  function renderChildPills() {
+    const box = document.getElementById('childPills');
+    const rings = document.getElementById('ringsBar');
+    if (childrenList.length <= 1) {
+      box.classList.add('hidden');
+      rings.classList.remove('with-pills');
+      return;
+    }
+    box.classList.remove('hidden');
+    rings.classList.add('with-pills');
+    box.innerHTML = '';
+    childrenList.forEach((c, i) => {
+      const g = c.gender === 'boy' ? '👦' : (c.gender === 'girl' ? '👧' : '👶');
+      const btn = document.createElement('button');
+      btn.className = 'child-pill' + (c.id === activeChildId ? ' active' : '');
+      btn.textContent = `${g} #${i+1} ${c.name}`;
+      btn.onclick = () => {
+        activeChildId = c.id;
+        renderChildPills();
+        fetchChild();
+      };
+      box.appendChild(btn);
+    });
   }
 
   function renderRings() {
@@ -521,9 +643,7 @@
             <circle class="ring-bg" cx="23" cy="23" r="${R}"></circle>
             <circle class="ring-fg" cx="23" cy="23" r="${R}" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"></circle>
           </svg>
-          <div class="ring-center" style="color:${col}">
-            <svg viewBox="${meta.vb}">${meta.inner}</svg>
-          </div>
+          <div class="ring-center" style="color:${col}"><svg viewBox="${meta.vb}">${meta.inner}</svg></div>
         </div>
         <div class="ring-label">${meta.label}</div>
       `;
@@ -541,34 +661,20 @@
     if (!child) return;
     const skinNum = Math.min(4, Math.max(1, Number(temp.skin || child.skin || 2)));
     const isSad = wardrobeOpen ? false : Boolean(child.is_sad);
-    const bodyFile = `body${skinNum}_${isSad ? 'sad' : 'happy'}.png`;
-
-    elBody.src = BASE + 'body/' + bodyFile;
-
+    elBody.src = BASE + 'body/' + `body${skinNum}_${isSad ? 'sad' : 'happy'}.png`;
     const clothesIdx = String(temp.clothes !== undefined ? temp.clothes : (child.clothes || '0'));
     elClothes.src = BASE + 'clothes/baby_clothes' + clothesIdx + '.png';
-
     const hairNum = String(temp.hair !== undefined ? temp.hair : (child.hair || '01')).padStart(2, '0');
     const hatVal = String(temp.hat !== undefined ? temp.hat : (child.hat || ''));
     const hairFile = hatVal ? `baby_hair${hairNum}_bangs.png` : `baby_hair${hairNum}.png`;
-
     const hairHex = temp.hairColor !== undefined ? temp.hairColor : (child.hair_color || '#5a3e28');
     const hairSrc = BASE + 'hair/' + hairFile;
-    if (grayCache[hairSrc]) {
-      elHair.src = getTinted(hairSrc, hairHex);
-    }
-
+    if (grayCache[hairSrc]) elHair.src = getTinted(hairSrc, hairHex);
     const browsSrc = BASE + 'eyes/' + (isSad ? 'baby1_brows_sad.png' : 'baby1_brows.png');
-    if (grayCache[browsSrc]) {
-      elBrows.src = getTinted(browsSrc, hairHex);
-    }
-
+    if (grayCache[browsSrc]) elBrows.src = getTinted(browsSrc, hairHex);
     const eyeHex = temp.eyeColor !== undefined ? temp.eyeColor : (child.eye_color || '#3c8bd9');
     const irisSrc = BASE + 'eyes/baby1_iris.png';
-    if (grayCache[irisSrc]) {
-      elIris.src = getTinted(irisSrc, eyeHex);
-    }
-
+    if (grayCache[irisSrc]) elIris.src = getTinted(irisSrc, eyeHex);
     if (hatVal) {
       elHat.src = BASE + 'hats/baby_hat' + hatVal + '.png';
       elHat.style.display = 'block';
@@ -611,20 +717,34 @@
     });
   }
 
-  async function fetchChild() {
-    if (!chatId || !userId) {
-      document.getElementById('loading').textContent = 'Открой через команду /test_child в чате';
-      return;
-    }
+  async function fetchChildrenList() {
+    if (!chatId || !userId) return;
     try {
-      const res = await fetch(`/api/child?chat_id=${chatId}&user_id=${userId}&_t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`/api/children?chat_id=${chatId}&user_id=${userId}&_t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok) {
+        childrenList = data.children || [];
+        if (childrenList.length && !childrenList.find(c => c.id === activeChildId)) {
+          activeChildId = childrenList[childrenList.length - 1].id;
+        }
+        renderChildPills();
+      }
+    } catch (e) {}
+  }
+
+  async function fetchChild() {
+    if (!chatId || !userId) return;
+    try {
+      const url = `/api/child?chat_id=${chatId}&user_id=${userId}&child_id=${activeChildId}&_t=${Date.now()}`;
+      const res = await fetch(url, { cache: 'no-store' });
       const data = await res.json();
       if (!data.ok) {
         document.getElementById('loading').style.display = 'flex';
-        document.getElementById('loading').textContent = 'Ребёнок не найден. Напиши /test_child в чате.';
+        document.getElementById('loading').textContent = 'Ребёнок не найден. Заведите ребёнка в чате.';
         return;
       }
       child = data.child;
+      activeChildId = child.id;
       unlockedClothes = new Set((data.unlocked_clothes || ['0']).map(String));
       unlockedHats = new Set((data.unlocked_hats || []).map(String));
 
@@ -649,20 +769,18 @@
     try {
       const res = await fetch('/api/child/care', {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({chat_id: chatId, user_id: userId, action})
+        body: JSON.stringify({chat_id: chatId, user_id: userId, child_id: activeChildId, action})
       });
       const data = await res.json();
       if (!data.ok) {
         if (data.error === 'no_coins') toast('Не хватает монет!');
         else if (data.error === 'cooldown') toast('Ещё рано!');
-        else toast('Ошибка: ' + (data.error || 'неизвестно'));
+        else toast('Ошибка');
         return;
       }
       toast('Готово!');
       await fetchChild();
-    } catch (e) {
-      toast('Ошибка сети');
-    }
+    } catch (e) { toast('Ошибка сети'); }
   }
 
   document.querySelectorAll('.care-btn[data-action]').forEach(btn => {
@@ -694,22 +812,19 @@
     wardrobeUi.classList.remove('hidden');
     bottomPanel.style.display = 'none';
     document.getElementById('ringsBar').style.display = 'none';
+    document.getElementById('childPills').style.display = 'none';
     applyAppearance();
     updateWardrobeTag();
   }
 
   function updateCategoryUI() {
     document.querySelectorAll('.w-cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === wCategory));
-
     const isColorCat = (wCategory === 'hairColor' || wCategory === 'eyeColor');
     wColorPanel.classList.toggle('hidden', !isColorCat);
     wPrev.classList.toggle('hidden', isColorCat);
     wNext.classList.toggle('hidden', isColorCat);
     wCategories.classList.toggle('raised', isColorCat);
-
-    if (isColorCat) {
-      syncColorSlidersFromTemp();
-    }
+    if (isColorCat) syncColorSlidersFromTemp();
   }
 
   function syncColorSlidersFromTemp() {
@@ -720,26 +835,27 @@
     document.getElementById('wColorPick').value = hex;
   }
 
+  function isItemLocked(type, id) {
+    if (type === 'clothes') return String(id) !== '0' && !unlockedClothes.has(String(id));
+    if (type === 'hat') return String(id) !== '' && !unlockedHats.has(String(id));
+    return false;
+  }
+
   async function closeWardrobe(save) {
     wardrobeOpen = false;
     wardrobeUi.classList.add('hidden');
     bottomPanel.style.display = 'flex';
     document.getElementById('ringsBar').style.display = 'grid';
-
+    document.getElementById('childPills').style.display = '';
     if (save) {
       try {
         const toBuy = [];
-        if (isItemLocked('clothes', temp.clothes)) {
-          toBuy.push({ type: 'clothes', id: String(temp.clothes) });
-        }
-        if (isItemLocked('hat', temp.hat)) {
-          toBuy.push({ type: 'hat', id: String(temp.hat) });
-        }
-
+        if (isItemLocked('clothes', temp.clothes)) toBuy.push({ type: 'clothes', id: String(temp.clothes) });
+        if (isItemLocked('hat', temp.hat)) toBuy.push({ type: 'hat', id: String(temp.hat) });
         for (const item of toBuy) {
           const res = await fetch('/api/child/buy', {
             method: 'POST', headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({ chat_id: chatId, user_id: userId, item_type: item.type, item_id: item.id })
+            body: JSON.stringify({ chat_id: chatId, user_id: userId, child_id: activeChildId, item_type: item.type, item_id: item.id })
           });
           const data = await res.json().catch(() => ({ ok: false }));
           if (!data.ok) {
@@ -750,30 +866,19 @@
           if (item.type === 'clothes') unlockedClothes.add(item.id);
           else unlockedHats.add(item.id);
         }
-
         const res = await fetch('/api/child/customize', {
           method: 'POST', headers: {'Content-Type':'application/json'},
           body: JSON.stringify({
-            chat_id: chatId, user_id: userId,
+            chat_id: chatId, user_id: userId, child_id: activeChildId,
             skin: temp.skin, hair: temp.hair, clothes: temp.clothes, hat: temp.hat,
-            hair_color: temp.hairColor, hair_light: 45,
-            eye_color: temp.eyeColor, eye_light: 50
+            hair_color: temp.hairColor, hair_light: 45, eye_color: temp.eyeColor, eye_light: 50
           })
         });
         const data = await res.json().catch(() => ({ ok: false }));
-        if (!data.ok) {
-          toast('Ошибка сохранения: ' + (data.error || ''));
-          reopenWardrobe();
-          return;
-        }
+        if (!data.ok) { toast('Ошибка сохранения'); reopenWardrobe(); return; }
         toast('Сохранено!');
-      } catch (e) {
-        toast('Ошибка сети при сохранении');
-        reopenWardrobe();
-        return;
-      }
+      } catch (e) { toast('Ошибка сети'); reopenWardrobe(); return; }
     }
-
     await fetchChild();
   }
 
@@ -782,24 +887,16 @@
     wardrobeUi.classList.remove('hidden');
     bottomPanel.style.display = 'none';
     document.getElementById('ringsBar').style.display = 'none';
+    document.getElementById('childPills').style.display = 'none';
     applyAppearance();
   }
 
   function updateWardrobeTag() {
-    let locked = false;
-    let priceText = '';
-    if (wCategory === 'clothes' && isItemLocked('clothes', temp.clothes)) {
-      locked = true; priceText = '10 🪙 (нажми ✓, чтобы купить)';
-    }
-    if (wCategory === 'hat' && isItemLocked('hat', temp.hat)) {
-      locked = true; priceText = '10 🪙 (нажми ✓, чтобы купить)';
-    }
-    if (locked) {
-      wPriceTag.textContent = priceText;
-      wPriceTag.classList.remove('hidden');
-    } else {
-      wPriceTag.classList.add('hidden');
-    }
+    let locked = false, priceText = '';
+    if (wCategory === 'clothes' && isItemLocked('clothes', temp.clothes)) { locked = true; priceText = '10 🪙 (нажми ✓, чтобы купить)'; }
+    if (wCategory === 'hat' && isItemLocked('hat', temp.hat)) { locked = true; priceText = '10 🪙 (нажми ✓, чтобы купить)'; }
+    if (locked) { wPriceTag.textContent = priceText; wPriceTag.classList.remove('hidden'); }
+    else wPriceTag.classList.add('hidden');
   }
 
   wPrev.onclick = () => cycleWardrobe(-1);
@@ -807,8 +904,7 @@
 
   function cycleWardrobe(dir) {
     if (wCategory === 'skin') {
-      const cur = Number(temp.skin) || 2;
-      let idx = cur - 1;
+      let idx = (Number(temp.skin) || 2) - 1;
       idx = (idx + dir + 4) % 4;
       temp.skin = String(idx + 1);
     } else if (wCategory === 'hair') {
@@ -835,11 +931,9 @@
     const l = Number(document.getElementById('wLight').value);
     const hex = hslToHex(h, wCategory === 'hairColor' ? 45 : 65, l);
     document.getElementById('wColorPick').value = hex;
-    if (wCategory === 'hairColor') temp.hairColor = hex;
-    else temp.eyeColor = hex;
+    if (wCategory === 'hairColor') temp.hairColor = hex; else temp.eyeColor = hex;
     applyAppearance();
   }
-
   document.getElementById('wHue').oninput = applyColorFromSliders;
   document.getElementById('wLight').oninput = applyColorFromSliders;
   document.getElementById('wColorPick').oninput = (e) => {
@@ -847,41 +941,171 @@
     const hsl = hexToHsl(hex);
     document.getElementById('wHue').value = Math.round(hsl.h);
     document.getElementById('wLight').value = Math.max(2, Math.min(95, Math.round(hsl.l * 100)));
-    if (wCategory === 'hairColor') temp.hairColor = hex;
-    else temp.eyeColor = hex;
+    if (wCategory === 'hairColor') temp.hairColor = hex; else temp.eyeColor = hex;
     applyAppearance();
   };
-
   document.getElementById('wColorDone').onclick = () => {
     if (wCategory === 'hairColor') wCategory = 'hair';
     else if (wCategory === 'eyeColor') wCategory = 'skin';
     updateCategoryUI();
     updateWardrobeTag();
   };
-
   document.querySelectorAll('.w-cat-btn').forEach(btn => {
     btn.onclick = () => {
       const newCat = btn.dataset.cat;
       if (newCat === wCategory) return;
-
-      // Если уходим из категории с некупленной вещью — возвращаем надетую ранее, чтобы не списывались деньги случайно
-      if (wCategory === 'hat' && isItemLocked('hat', temp.hat)) {
-        temp.hat = String(child.hat || '');
-        applyAppearance();
-      }
-      if (wCategory === 'clothes' && isItemLocked('clothes', temp.clothes)) {
-        temp.clothes = String(child.clothes || '0');
-        applyAppearance();
-      }
-
+      if (wCategory === 'hat' && isItemLocked('hat', temp.hat)) { temp.hat = String(child.hat || ''); applyAppearance(); }
+      if (wCategory === 'clothes' && isItemLocked('clothes', temp.clothes)) { temp.clothes = String(child.clothes || '0'); applyAppearance(); }
       wCategory = newCat;
       updateCategoryUI();
       updateWardrobeTag();
     };
   });
-
   document.getElementById('btnWardrobe').onclick = openWardrobe;
   document.getElementById('wCheck').onclick = () => closeWardrobe(true);
+
+  // ---------- ВКЛАДКИ ----------
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      const tab = btn.dataset.tab;
+      document.getElementById('childrenTab').classList.toggle('hidden', tab !== 'children');
+      document.getElementById('bottomPanel').classList.toggle('hidden', tab !== 'children');
+      document.getElementById('workTab').classList.toggle('hidden', tab !== 'work');
+      if (tab === 'work') refreshWorkBalance();
+    };
+  });
+
+  // ---------- РАБОТА / КАССИР ----------
+  let cHearts = 3, cServed = 0, cTimeLeft = 90, cTimerId = null, cRunning = false;
+  let cTarget = 0, cGiven = 0, cSelected = [];
+
+  async function refreshWorkBalance() {
+    if (!chatId || !userId) return;
+    try {
+      const res = await fetch(`/api/child?chat_id=${chatId}&user_id=${userId}&child_id=${activeChildId}&_t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById('coinsUser').textContent = data.coins_user;
+        document.getElementById('budgetInfo').textContent = data.shared_budget ? 'Общий бюджет' : 'Бюджет раздельный';
+      }
+    } catch (e) {}
+  }
+
+  document.querySelectorAll('.job-btn').forEach(btn => {
+    btn.onclick = () => {
+      const job = btn.dataset.job;
+      if (job === 'cashier') {
+        document.getElementById('jobSelectCard').classList.add('hidden');
+        document.getElementById('cashierCard').classList.remove('hidden');
+        resetCashier();
+      } else {
+        toast('Эта работа появится в следующем обновлении!');
+      }
+    };
+  });
+
+  document.getElementById('cashierBack').onclick = () => {
+    if (cRunning) return;
+    document.getElementById('cashierCard').classList.add('hidden');
+    document.getElementById('jobSelectCard').classList.remove('hidden');
+  };
+
+  function cUpdateUI() {
+    document.getElementById('cHearts').textContent = '❤️'.repeat(cHearts) + '🖤'.repeat(3 - cHearts);
+    document.getElementById('cServed').textContent = cServed;
+    document.getElementById('cGiven').textContent = cGiven;
+    document.getElementById('cRemain').textContent = Math.abs(cTarget - cGiven);
+    const m = String(Math.floor(cTimeLeft / 60)).padStart(2, '0');
+    const s = String(cTimeLeft % 60).padStart(2, '0');
+    document.getElementById('cTimer').textContent = `${m}:${s}`;
+  }
+
+  function cNewCustomer() {
+    cTarget = Math.floor(Math.random() * 146) + 5;
+    cGiven = 0;
+    cSelected = [];
+    document.getElementById('cTarget').textContent = cTarget;
+    document.getElementById('cResult').textContent = 'Собери сдачу и нажми ENTER.';
+    cUpdateUI();
+  }
+
+  function resetCashier() {
+    if (cTimerId) clearInterval(cTimerId);
+    cRunning = false;
+    cHearts = 3; cServed = 0; cTimeLeft = 90;
+    cTarget = 0; cGiven = 0; cSelected = [];
+    document.getElementById('cStart').style.display = 'block';
+    document.getElementById('cStart').textContent = '▶ Начать смену';
+    document.getElementById('cResult').textContent = 'Нажми «Начать смену»';
+    cUpdateUI();
+  }
+
+  document.querySelectorAll('#cashierCard .money-btn').forEach(btn => {
+    btn.onclick = () => {
+      if (!cRunning) return;
+      const v = Number(btn.dataset.val);
+      cSelected.push(v);
+      cGiven += v;
+      cUpdateUI();
+    };
+  });
+  document.getElementById('cUndo').onclick = () => {
+    if (!cRunning || !cSelected.length) return;
+    cGiven -= cSelected.pop();
+    cUpdateUI();
+  };
+  document.getElementById('cClear').onclick = () => {
+    if (!cRunning) return;
+    cSelected = []; cGiven = 0; cUpdateUI();
+  };
+  document.getElementById('cEnter').onclick = () => {
+    if (!cRunning) return;
+    if (cGiven === cTarget) {
+      cServed++;
+      document.getElementById('cResult').textContent = 'Верно! Следующий покупатель...';
+      cNewCustomer();
+    } else {
+      cHearts--;
+      document.getElementById('cResult').textContent = 'Неверная сдача! −1 сердечко.';
+      cUpdateUI();
+      if (cHearts <= 0) cEndShift('Терпение лопнуло!');
+      else setTimeout(() => { if (cRunning) cNewCustomer(); }, 650);
+    }
+  };
+
+  async function cEndShift(reason) {
+    cRunning = false;
+    if (cTimerId) clearInterval(cTimerId);
+    document.getElementById('cStart').style.display = 'block';
+    document.getElementById('cStart').textContent = '🔄 Сыграть ещё раз';
+    const mult = [0.4, 0.6, 0.8, 1.0][cHearts] ?? 0.4;
+    const salary = cServed <= 0 ? 0 : Math.round(cServed * 20 * mult);
+    document.getElementById('cResult').innerHTML =
+      `<b>Смена окончена: ${reason}</b><br>Обслужено: ${cServed} · Сердечки: ${cHearts}/3<br>💰 Зарплата: <b>${salary} монет</b>`;
+    if (salary > 0) {
+      try {
+        await fetch('/api/work/finish', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ chat_id: chatId, user_id: userId, profession: 'cashier', earned: salary })
+        });
+        await refreshWorkBalance();
+      } catch (e) {}
+    }
+  }
+
+  document.getElementById('cStart').onclick = () => {
+    cHearts = 3; cServed = 0; cTimeLeft = 90; cRunning = true;
+    document.getElementById('cStart').style.display = 'none';
+    cNewCustomer();
+    if (cTimerId) clearInterval(cTimerId);
+    cTimerId = setInterval(() => {
+      if (!cRunning) return;
+      cTimeLeft--;
+      cUpdateUI();
+      if (cTimeLeft <= 0) cEndShift('Время вышло!');
+    }, 1000);
+  };
 
   async function init() {
     const allGray = [
@@ -892,6 +1116,7 @@
       BASE + 'eyes/baby1_brows_sad.png'
     ];
     await Promise.all(allGray.map(loadGray));
+    await fetchChildrenList();
     await fetchChild();
     setInterval(() => {
       if (!wardrobeOpen && document.visibilityState === 'visible') fetchChild();
