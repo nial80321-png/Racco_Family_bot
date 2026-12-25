@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS children (
     marriage_id INTEGER NOT NULL,
     name TEXT DEFAULT 'Малыш',
     stage TEXT DEFAULT 'infant',
+    gender TEXT DEFAULT '',
     age_days INTEGER DEFAULT 1,
     hunger INTEGER DEFAULT 80,
     energy INTEGER DEFAULT 80,
@@ -144,6 +145,7 @@ async def init_db():
             ("children", "last_play_ts", "INTEGER DEFAULT 0"),
             ("children", "last_walk_ts", "INTEGER DEFAULT 0"),
             ("children", "last_doctor_ts", "INTEGER DEFAULT 0"),
+            ("children", "gender", "TEXT DEFAULT ''"),
         ]
         for table, col, definition in alters:
             try:
