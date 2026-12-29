@@ -96,19 +96,22 @@
   /* ---------- Экран ухода ---------- */
   #screenCare { position: relative; }
   .care-top-actions {
-    position: absolute; top: calc(4px + env(safe-area-inset-top));
-    left: 10px; right: 10px;
+    position: absolute;
+    top: calc(60px + env(safe-area-inset-top));
+    left: 12px; right: 12px;
     display: flex; justify-content: space-between; z-index: 26;
+    pointer-events: none;
   }
   .icon-round {
-    width: 40px; height: 40px; border-radius: 50%;
-    background: rgba(255,250,242,.92); border: 1px solid #d9c6ae;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255,250,242,.88); border: 1px solid #d9c6ae;
     display: flex; align-items: center; justify-content: center;
-    color: #5b4636; font-size: 18px; font-weight: 800; cursor: pointer;
+    color: #5b4636; font-size: 15px; font-weight: 800; cursor: pointer;
     box-shadow: 0 2px 8px rgba(120,90,60,.15);
+    pointer-events: auto;
   }
   .icon-round:active { transform: scale(.94); }
-  .icon-round svg { width: 22px; height: 22px; }
+  .icon-round svg { width: 18px; height: 18px; }
   .icon-round.hidden { display: none; }
 
   .stage {
@@ -134,41 +137,42 @@
   .stage.blinking .eye-part:not(.layer-off) { transform: scaleY(0.04); opacity: 0; }
   .stage.blinking .l-closed:not(.layer-off) { opacity: 1; }
 
+  /* Компактная верхняя панель шкал */
   .rings-bar {
     position: absolute;
-    top: calc(50px + env(safe-area-inset-top));
-    left: 10px; right: 10px;
+    top: calc(4px + env(safe-area-inset-top));
+    left: 12px; right: 12px;
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
     z-index: 20;
     background: rgba(255, 250, 242, 0.82);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    padding: 4px 6px;
-    border-radius: 14px;
+    padding: 3px 6px;
+    border-radius: 13px;
     border: 1px solid rgba(214, 190, 160, 0.65);
     box-shadow: 0 3px 10px rgba(120, 90, 60, 0.14);
   }
   .ring-item { position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
   .ring-wrap {
-    position: relative; width: 46px; height: 46px;
+    position: relative; width: 38px; height: 38px;
     display: flex; align-items: center; justify-content: center;
     border-radius: 50%; background: rgba(255, 250, 242, 0.9);
   }
-  .ring-svg { transform: rotate(-90deg); width: 46px; height: 46px; }
-  .ring-bg { fill: none; stroke: #e6d8c5; stroke-width: 5; }
-  .ring-fg { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .3s; }
+  .ring-svg { transform: rotate(-90deg); width: 38px; height: 38px; }
+  .ring-bg { fill: none; stroke: #e6d8c5; stroke-width: 4.5; }
+  .ring-fg { fill: none; stroke-width: 4.5; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .3s; }
   .ring-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .ring-center svg { width: 20px; height: 20px; display: block; filter: drop-shadow(0 1px 1px rgba(120,90,60,.22)); }
+  .ring-center svg { width: 16px; height: 16px; display: block; filter: drop-shadow(0 1px 1px rgba(120,90,60,.22)); }
   .ring-popup {
-    position: absolute; top: -14px; left: 50%; transform: translate(-50%, 6px);
-    background: rgba(90, 70, 52, 0.95); color: #fffaf2; font-size: 10px; font-weight: 700;
-    padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
+    position: absolute; top: -13px; left: 50%; transform: translate(-50%, 6px);
+    background: rgba(90, 70, 52, 0.95); color: #fffaf2; font-size: 9.5px; font-weight: 700;
+    padding: 2px 5px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
     opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 30;
   }
   .ring-wrap.show-val .ring-popup { opacity: 1; transform: translate(-50%, 0); }
   .ring-item.low .ring-wrap { animation: pulse 1s infinite; }
   .ring-item.low .ring-popup { color: #ffd2d2; border-color: rgba(255,92,92,.6); }
-  .ring-label { font-size: 9px; color: #6b5440; margin-top: 1px; font-weight: 600; }
+  .ring-label { font-size: 8px; color: #6b5440; margin-top: 0; font-weight: 600; line-height: 1.1; }
   @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
 
   .bottom-panel {
@@ -256,7 +260,7 @@
     pointer-events: auto; z-index: 50; box-shadow: 0 4px 16px rgba(100, 170, 110, 0.35);
   }
   .w-price-tag {
-    position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
     background: rgba(255, 247, 232, 0.97); border: 1px solid #e0b878; color: #a65e12;
     padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
     pointer-events: none; z-index: 48;
@@ -374,6 +378,8 @@
 
   <!-- ================= УХОД ЗА РЕБЁНКОМ ================= -->
   <div class="screen hidden" id="screenCare">
+    <div class="rings-bar" id="ringsBar"></div>
+
     <div class="care-top-actions">
       <button class="icon-round" id="btnBackList">←</button>
       <button class="icon-round" id="btnPhoto" title="Сфотографировать">
@@ -385,8 +391,6 @@
         </svg>
       </button>
     </div>
-
-    <div class="rings-bar" id="ringsBar"></div>
 
     <div class="stage" id="stage">
       <img class="bg" id="bgImg" src="/assets/infant/0-6/background.jpg" alt="" onerror="this.style.display='none'">
@@ -425,7 +429,7 @@
     </div>
   </div>
 
-  <!-- Панель ухода (вне screenCare, показывается только на экране ухода) -->
+  <!-- Панель ухода -->
   <div class="bottom-panel" id="bottomPanel" style="display:none;">
     <div class="coins-row">
       <span>🪙 Твой баланс: <b id="coinsUser">0</b></span>
@@ -733,7 +737,6 @@
     return url;
   }
 
-  // ---------- Экраны ----------
   const screens = {
     list: 'screenList',
     care: 'screenCare',
@@ -747,17 +750,14 @@
     Object.values(screens).forEach(id => document.getElementById(id).classList.add('hidden'));
     document.getElementById(screens[name]).classList.remove('hidden');
     document.getElementById('bottomPanel').style.display = (name === 'care') ? 'flex' : 'none';
-    // Вкладка «Дети» активна для list и care
     const tab = name === 'list' || name === 'care' ? 'children' : (name === 'work' ? 'work' : 'album');
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     if (name !== 'care') {
-      // на других экранах гардероб закрыт
       wardrobeOpen = false;
       document.getElementById('wardrobeUi').classList.add('hidden');
     }
   }
 
-  // ---------- Список детей ----------
   function renderChildList() {
     const wrap = document.getElementById('childListWrap');
     if (!childrenList.length) {
@@ -805,12 +805,11 @@
     await fetchChild();
   }
 
-  // ---------- Шкалы / внешность ----------
   function renderRings() {
     const bar = document.getElementById('ringsBar');
     if (!child) return;
     bar.innerHTML = '';
-    const R = 19.5, C = 2 * Math.PI * R;
+    const R = 18.5, C = 2 * Math.PI * R;
     STATS_META.forEach(meta => {
       const val = Math.max(0, Math.min(100, child[meta.key]));
       const col = val < 20 ? '#ff5c5c' : (val < 45 ? '#ffb020' : meta.color);
@@ -956,7 +955,6 @@
     btn.addEventListener('click', () => doCare(btn.dataset.action));
   });
 
-  // ---------- Гардероб ----------
   const wardrobeUi = document.getElementById('wardrobeUi');
   const bottomPanel = document.getElementById('bottomPanel');
   const bottomNav = document.getElementById('bottomNav');
@@ -1140,14 +1138,12 @@
   document.getElementById('btnWardrobe').onclick = openWardrobe;
   document.getElementById('wCheck').onclick = () => closeWardrobe(true);
 
-  // ---------- Кнопки на экране ухода ----------
   document.getElementById('btnBackList').onclick = () => {
     if (wardrobeOpen) return;
     showScreen('list');
     renderChildList();
   };
 
-  // ---------- Фото (canvas) ----------
   function loadImg(src) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -1217,7 +1213,6 @@
 
   document.getElementById('btnPhoto').onclick = capturePhoto;
 
-  // ---------- Альбом ----------
   let albumPhotos = [];
   let albumFilter = 0;
 
@@ -1295,7 +1290,6 @@
     capturePhoto();
   };
 
-  // ---------- Вкладки (нижнее меню) ----------
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.onclick = async () => {
       const tab = btn.dataset.tab;
@@ -1314,7 +1308,6 @@
     };
   });
 
-  // ---------- Работа / Кассир ----------
   let cHearts = 3, cServed = 0, cTimeLeft = 90, cTimerId = null, cRunning = false;
   let cTarget = 0, cGiven = 0, cSelected = [];
 
@@ -1445,33 +1438,32 @@
     }, 1000);
   };
 
-  // ---------- Инициализация ----------
   async function init() {
-  const allGray = [
-    ...HAIRS.map(h => BASE + `hair/baby_hair${h}.png`),
-    ...HAIRS.map(h => BASE + `hair/baby_hair${h}_bangs.png`),
-    BASE + 'eyes/baby1_iris.png',
-    BASE + 'eyes/baby1_brows.png',
-    BASE + 'eyes/baby1_brows_sad.png'
-  ];
-  await Promise.all(allGray.map(loadGray));
-  await fetchChildrenList();
+    const allGray = [
+      ...HAIRS.map(h => BASE + `hair/baby_hair${h}.png`),
+      ...HAIRS.map(h => BASE + `hair/baby_hair${h}_bangs.png`),
+      BASE + 'eyes/baby1_iris.png',
+      BASE + 'eyes/baby1_brows.png',
+      BASE + 'eyes/baby1_brows_sad.png'
+    ];
+    await Promise.all(allGray.map(loadGray));
+    await fetchChildrenList();
 
-  document.getElementById('loading').style.display = 'none';
-  document.getElementById('app').style.display = 'flex';
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
 
-  if (childrenList.length === 1) {
-    activeChildId = childrenList[0].id;
-    showScreen('care');
-    await fetchChild();
-  } else {
-    showScreen('list');
-    renderChildList();
-  }
+    if (childrenList.length === 1) {
+      activeChildId = childrenList[0].id;
+      showScreen('care');
+      await fetchChild();
+    } else {
+      showScreen('list');
+      renderChildList();
+    }
 
-  setInterval(() => {
-    if (!wardrobeOpen && currentScreen === 'care' && document.visibilityState === 'visible') fetchChild();
-  }, 3000);
+    setInterval(() => {
+      if (!wardrobeOpen && currentScreen === 'care' && document.visibilityState === 'visible') fetchChild();
+    }, 3000);
   }
 
   init();
