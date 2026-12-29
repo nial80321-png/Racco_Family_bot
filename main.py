@@ -171,16 +171,16 @@ async def generate_wedding_card(tier: int, u1_id: int, u1_name: str, u2_id: int,
     caption = f"💍 <b>{safe(u1_name)}</b> и <b>{safe(u2_name)}</b> заключили брак!\n{info['title']}"
     return BufferedInputFile(buf.getvalue(), filename="wedding.png"), caption
 
-async def send_with_child_button(message: Message, text: str, chat_id: int, extra_rows=None):
+async def send_with_menu_button(message: Message, text: str, chat_id: int, extra_rows=None):
     kb_rows = [[
-        InlineKeyboardButton(text="👶 Уход за ребёнком", web_app=WebAppInfo(url=f"{WEBAPP_BASE_URL}?chat_id={chat_id}"))
+        InlineKeyboardButton(text="📱 Меню", web_app=WebAppInfo(url=f"{WEBAPP_BASE_URL}?chat_id={chat_id}"))
     ]]
     if extra_rows:
         kb_rows.extend(extra_rows)
     try:
         await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows))
     except TelegramBadRequest:
-        kb_rows[0] = [InlineKeyboardButton(text="👶 Уход за ребёнком", url=child_startapp_link(chat_id))]
+        kb_rows[0] = [InlineKeyboardButton(text="📱 Меню", url=child_startapp_link(chat_id))]
         await message.answer(
             text + "\n\n<i>Если кнопка не открывает приложение — включи Main Mini App в BotFather.</i>",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows)
@@ -619,6 +619,7 @@ async def cb_wed_tier(call: CallbackQuery):
     if tier == 700:
         a, b = sorted((inv["initiator_id"], inv["target_id"]))
         GORKO[inv["chat_id"]] = {"until": now + 60, "count": 0, "a": a, "b": b, "marriage_id": marriage_id}
+        GORKO_FINALIZED.discard(inv["chat_id"])
         asyncio.create_task(finalize_gorko(inv["chat_id"]))
         await call.message.answer("🎉 Гости, у вас 1 минута! Кричите «горько» в чат (максимум 30 сообщений)!")
     kb_budget = InlineKeyboardMarkup(inline_keyboard=[[
@@ -743,10 +744,7 @@ async def cmd_family(message: Message):
         f"{budget_line}\n"
         f"{kids_line}"
     )
-    if kids:
-        await send_with_child_button(message, text, message.chat.id, extra_rows)
-    else:
-        await message.answer(text)
+    await send_with_menu_button(message, text, message.chat.id, extra_rows if kids else None)
 
 @dp.message(Command("name"))
 async def cmd_name(message: Message):
@@ -1082,7 +1080,7 @@ async def cmd_uzy(message: Message):
         else:
             await message.answer(caption)
     elif stage == 2:
-        caption = "🩺 Второй скрининг: малыш подрос!" + (" Двойня!" if preg["twins"] else "")
+        caption = ("🩺 Второй скрининг: малыши подросли! Двойня!" if preg["twins"] else "🩺 Второй скрининг: малыш подрос!")
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🔍 Узнать пол сразу", callback_data=f"uzy_g|{preg['id']}")],
             [InlineKeyboardButton(text="🎀 Гендер-пати 7×7 — 300🪙", callback_data=f"gp_s|{preg['id']}")]
@@ -1092,7 +1090,8 @@ async def cmd_uzy(message: Message):
         else:
             await message.answer(caption + "\nКак узнать пол?", reply_markup=kb)
     else:
-        caption = "🩺 Третий скрининг: малыш мило улыбается. +5 симпатии 💗" + (" (двойня!)" if preg["twins"] else "")
+        caption = ("🩺 Третий скрининг: малыши мило улыбаются. +5 симпатии 💗 (двойня!)" if preg["twins"]
+                   else "🩺 Третий скрининг: малыш мило улыбается. +5 симпатии 💗")
         if img_path:
             await message.answer_photo(photo=FSInputFile(img_path), caption=caption)
         else:
@@ -1226,7 +1225,7 @@ async def finalize_gender_party(preg_id: int, message: Message):
             result_text = "👦👦 Два мальчика!" if col == "b" else "👧👧 Две девочки!"
         else:
             final_cells = ["b" if ((r + c) % 2 == 0) else "p" for r in range(7) for c in range(7)]
-            result_text = "👦👧 Мальчик и девочка! (шахматка)"
+            result_text = "👦👧 Мальчик и девочка!"
     final_kb_rows = []
     for r in range(7):
         row = []
@@ -1602,6 +1601,56 @@ async def api_work_finish(req: WorkFinishReq):
             new_bal = (await cur.fetchone())["coins"]
     return {"ok": True, "coins": new_bal}
 
+class AlbumAddReq(BaseModel):
+    chat_id: int
+    user_id: int
+    child_id: int
+    caption: str = ""
+    image_data: str
+
+@app.post("/api/album/add")
+async def api_album_add(req: AlbumAddReq):
+    marriage, res = await apply_decay_and_get_child(req.chat_id, req.user_id, req.child_id)
+    if not marriage or not res:
+        return JSONResponse({"ok": False, "error": "no_child"}, status_code=404)
+    if not req.image_data or not req.image_data.startswith("data:image/"):
+        return JSONResponse({"ok": False, "error": "bad_image"}, status_code=400)
+    if len(req.image_data) > 3_000_000:
+        return JSONResponse({"ok": False, "error": "too_big"}, status_code=413)
+    child, _ = res
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO album (marriage_id, chat_id, child_id, caption, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (marriage["id"], req.chat_id, child["id"], (req.caption or "")[:120], req.image_data, int(time.time()))
+        )
+        aid = cur.lastrowid
+        await db.commit()
+    return {"ok": True, "id": aid}
+
+@app.get("/api/album")
+async def api_album(chat_id: int = Query(...), user_id: int = Query(...), child_id: int = Query(0)):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM marriages WHERE chat_id=? AND active=1 AND (user_a=? OR user_b=?)",
+            (chat_id, user_id, user_id)
+        )
+        mar = await cur.fetchone()
+        if not mar:
+            return JSONResponse({"ok": False, "error": "no_marriage"}, status_code=404)
+        if child_id:
+            cur = await db.execute(
+                "SELECT id, child_id, caption, image_data, created_at FROM album WHERE marriage_id=? AND child_id=? ORDER BY id DESC LIMIT 40",
+                (mar["id"], child_id)
+            )
+        else:
+            cur = await db.execute(
+                "SELECT id, child_id, caption, image_data, created_at FROM album WHERE marriage_id=? ORDER BY id DESC LIMIT 40",
+                (mar["id"],)
+            )
+        photos = [dict(r) for r in await cur.fetchall()]
+    return {"ok": True, "photos": photos}
+
 # ------------------ Тестовые команды ------------------
 
 @dp.message(Command("test_coins"))
@@ -1729,7 +1778,7 @@ async def cmd_test_child(message: Message):
         if message.reply_to_message.from_user.id != message.from_user.id:
             partner_id = message.reply_to_message.from_user.id
     child_id, marriage_id = await get_or_create_test_child(message.chat.id, message.from_user.id, partner_id)
-    await send_with_child_button(message, f"👶 Тестовый ребёнок готов (ID {child_id}).", message.chat.id)
+    await send_with_menu_button(message, f"👶 Тестовый ребёнок готов (ID {child_id}).", message.chat.id)
 
 # ------------------ Инфраструктура ------------------
 

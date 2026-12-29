@@ -77,8 +77,8 @@ CREATE TABLE IF NOT EXISTS children (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     marriage_id INTEGER NOT NULL,
     name TEXT DEFAULT 'Малыш',
-    stage TEXT DEFAULT 'infant',
     gender TEXT DEFAULT '',
+    stage TEXT DEFAULT 'infant',
     age_days INTEGER DEFAULT 1,
     hunger INTEGER DEFAULT 80,
     energy INTEGER DEFAULT 80,
@@ -112,6 +112,16 @@ CREATE TABLE IF NOT EXISTS child_unlocks (
     PRIMARY KEY (child_id, item_type, item_id)
 );
 
+CREATE TABLE IF NOT EXISTS album (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    marriage_id INTEGER NOT NULL,
+    chat_id INTEGER NOT NULL,
+    child_id INTEGER NOT NULL,
+    caption TEXT DEFAULT '',
+    image_data TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS dates_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     chat_id INTEGER NOT NULL,
@@ -134,6 +144,7 @@ async def init_db():
             ("marriages", "last_birth_ts", "INTEGER DEFAULT 0"),
             ("pregnancies", "gender_revealed", "INTEGER DEFAULT 0"),
             ("pregnancies", "uzy_done", "TEXT DEFAULT ''"),
+            ("children", "gender", "TEXT DEFAULT ''"),
             ("children", "hat", "TEXT DEFAULT ''"),
             ("children", "hair_color", "TEXT DEFAULT '#5a3e28'"),
             ("children", "hair_light", "INTEGER DEFAULT 45"),
@@ -145,7 +156,6 @@ async def init_db():
             ("children", "last_play_ts", "INTEGER DEFAULT 0"),
             ("children", "last_walk_ts", "INTEGER DEFAULT 0"),
             ("children", "last_doctor_ts", "INTEGER DEFAULT 0"),
-            ("children", "gender", "TEXT DEFAULT ''"),
         ]
         for table, col, definition in alters:
             try:
@@ -298,10 +308,10 @@ async def get_or_create_test_child(chat_id: int, user_id: int, partner_id: int =
             return child[0], marriage_id
         cur = await db.execute(
             """INSERT INTO children
-               (marriage_id, name, stage, age_days, hunger, energy, happiness, health,
+               (marriage_id, name, gender, stage, age_days, hunger, energy, happiness, health,
                 skin, hair, clothes, hat, hair_color, hair_light, eye_color, eye_light,
                 last_stats_update, born_at)
-               VALUES (?, 'Малыш', 'infant', 3, 80, 80, 80, 80,
+               VALUES (?, 'Малыш', '', 'infant', 3, 80, 80, 80, 80,
                        '2', '01', '0', '', '#5a3e28', 45, '#3c8bd9', 50, ?, ?)""",
             (marriage_id, now, now)
         )
