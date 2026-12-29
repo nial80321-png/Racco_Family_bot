@@ -1447,28 +1447,31 @@
 
   // ---------- Инициализация ----------
   async function init() {
-    const allGray = [
-      ...HAIRS.map(h => BASE + `hair/baby_hair${h}.png`),
-      ...HAIRS.map(h => BASE + `hair/baby_hair${h}_bangs.png`),
-      BASE + 'eyes/baby1_iris.png',
-      BASE + 'eyes/baby1_brows.png',
-      BASE + 'eyes/baby1_brows_sad.png'
-    ];
-    await Promise.all(allGray.map(loadGray));
-    await fetchChildrenList();
+  const allGray = [
+    ...HAIRS.map(h => BASE + `hair/baby_hair${h}.png`),
+    ...HAIRS.map(h => BASE + `hair/baby_hair${h}_bangs.png`),
+    BASE + 'eyes/baby1_iris.png',
+    BASE + 'eyes/baby1_brows.png',
+    BASE + 'eyes/baby1_brows_sad.png'
+  ];
+  await Promise.all(allGray.map(loadGray));
+  await fetchChildrenList();
 
-    if (childrenList.length === 1) {
-      activeChildId = childrenList[0].id;
-      showScreen('care');
-      await fetchChild();
-    } else {
-      showScreen('list');
-      renderChildList();
-    }
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
 
-    setInterval(() => {
-      if (!wardrobeOpen && currentScreen === 'care' && document.visibilityState === 'visible') fetchChild();
-    }, 3000);
+  if (childrenList.length === 1) {
+    activeChildId = childrenList[0].id;
+    showScreen('care');
+    await fetchChild();
+  } else {
+    showScreen('list');
+    renderChildList();
+  }
+
+  setInterval(() => {
+    if (!wardrobeOpen && currentScreen === 'care' && document.visibilityState === 'visible') fetchChild();
+  }, 3000);
   }
 
   init();
